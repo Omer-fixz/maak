@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "895972871652",
+    "project_id": "maak-d4c7c",
+    "storage_bucket": "maak-d4c7c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895972871652:android:fdc10de587f20ce08b8bf1",
+        "android_client_info": {
+          "package_name": "maak.fixz"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDqWoKNFvDn65S6VZljZnPvXA2Rkul7934"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,320 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:maak/theme/app_theme.dart';
+
+class RegistrationScreen extends StatefulWidget {
+  const RegistrationScreen({super.key});
+
+  @override
+  State<RegistrationScreen> createState() => _RegistrationScreenState();
+}
+
+class _RegistrationScreenState extends State<RegistrationScreen> {
+  final _formKey    = GlobalKey<FormState>();
+  final _nameCtrl   = TextEditingController();
+  final _phoneCtrl  = TextEditingController();
+  final _passCtrl   = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+
+  bool _isLoading  = false;
+  bool _obscure    = true;
+  String _role     = 'passenger';
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _passCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  /// رقم الهاتف → email وهمي لـ Supabase Auth
+  String _phoneToEmail(String phone) {
+    final clean = phone.trim().replaceAll(RegExp(r'\s+'), '');
+    return '$clean@maak.app';
+  }
+
+  Future<void> _register() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
+
+    final email = _phoneToEmail(_phoneCtrl.text);
+
+    try {
+      // ① إنشاء الحساب — بدون email confirmation
+      final res = await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: _passCtrl.text,
+        data: {
+          'full_name': _nameCtrl.text.trim(),
+          'role': _role,
+        },
+      );
+
+      if (res.user == null) {
+        _showError('فشل إنشاء الحساب، حاول مجدداً');
+        return;
+      }
+
+      // ② حفظ البيانات في profiles
+      await Supabase.instance.client.from('profiles').upsert({
+        'id': res.user!.id,
+        'full_name': _nameCtrl.text.trim(),
+        'phone': '+249${_phoneCtrl.text.trim()}',
+        'email': email,
+        'role': _role,
+        'is_verified': false,
+        'updated_at': DateTime.now().toIso8601String(),
+      }, onConflict: 'id');
+
+      // ③ _AuthGate يتولى التوجيه تلقائياً إذا session موجود
+      // إذا email confirmation مفعّل في Supabase → نعرض رسالة
+      if (!mounted) return;
+      if (res.session == null) {
+        _showInfo(
+          'تم إنشاء الحساب!\nتحقق من بريدك الإلكتروني لتأكيد الحساب.',
+        );
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      _showError(e.message);
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      debugPrint('[Register] DB error: ${e.code} — ${e.message}');
+      _showError('خطأ في قاعدة البيانات: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _showError(String msg) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: Colors.red.shade600,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+  void _showInfo(String msg) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: Colors.green.shade600,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.white,
+      appBar: AppBar(title: const Text('إنشاء حساب جديد')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+
+              // الاسم الكامل
+              _field(
+                ctrl: _nameCtrl,
+                label: 'الاسم الكامل',
+                icon: Icons.person_outline_rounded,
+                action: TextInputAction.next,
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'أدخل اسمك الكامل' : null,
+              ),
+              const SizedBox(height: 16),
+
+              // رقم الهاتف
+              TextFormField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                decoration: _dec(
+                  'رقم الهاتف',
+                  Icons.phone_android_rounded,
+                  prefix: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: const Text('+249',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textDark)),
+                  ),
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return 'أدخل رقم هاتفك';
+                  if (v.trim().length < 9) return 'رقم الهاتف قصير جداً';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // كلمة المرور
+              TextFormField(
+                controller: _passCtrl,
+                obscureText: _obscure,
+                textInputAction: TextInputAction.next,
+                decoration: _dec(
+                  'كلمة المرور',
+                  Icons.lock_outline_rounded,
+                  suffix: IconButton(
+                    icon: Icon(
+                        _obscure ? Icons.visibility_off : Icons.visibility,
+                        color: AppTheme.textLight),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+                validator: (v) => (v == null || v.length < 6)
+                    ? 'كلمة المرور 6 أحرف على الأقل'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+
+              // تأكيد كلمة المرور
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _register(),
+                decoration:
+                    _dec('تأكيد كلمة المرور', Icons.lock_outline_rounded),
+                validator: (v) =>
+                    v != _passCtrl.text ? 'كلمتا المرور غير متطابقتين' : null,
+              ),
+              const SizedBox(height: 20),
+
+              // اختيار الدور
+              const Text('أنا:',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 15)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _roleChip('passenger', 'راكب',
+                      Icons.person_rounded),
+                  const SizedBox(width: 12),
+                  _roleChip('driver', 'سائق',
+                      Icons.drive_eta_rounded),
+                ],
+              ),
+              const SizedBox(height: 32),
+
+              // زر التسجيل
+              ElevatedButton(
+                onPressed: _isLoading ? null : _register,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                            color: AppTheme.white, strokeWidth: 2),
+                      )
+                    : const Text('إنشاء الحساب'),
+              ),
+              const SizedBox(height: 20),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('لديك حساب؟ ',
+                      style: TextStyle(color: AppTheme.textLight)),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Text('سجّل دخولك',
+                        style: TextStyle(
+                            color: AppTheme.primaryColor,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _roleChip(String value, String label, IconData icon) => Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _role = value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: _role == value
+                  ? AppTheme.primaryColor
+                  : AppTheme.backgroundColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _role == value
+                    ? AppTheme.primaryColor
+                    : Colors.grey.shade300,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon,
+                    color: _role == value
+                        ? AppTheme.white
+                        : AppTheme.textLight,
+                    size: 20),
+                const SizedBox(width: 8),
+                Text(label,
+                    style: TextStyle(
+                        color: _role == value
+                            ? AppTheme.white
+                            : AppTheme.textDark,
+                        fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _field({
+    required TextEditingController ctrl,
+    required String label,
+    required IconData icon,
+    TextInputAction action = TextInputAction.next,
+    String? Function(String?)? validator,
+  }) =>
+      TextFormField(
+        controller: ctrl,
+        textInputAction: action,
+        decoration: _dec(label, icon),
+        validator: validator,
+      );
+
+  InputDecoration _dec(String label, IconData icon,
+      {Widget? prefix, Widget? suffix}) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: prefix ?? Icon(icon, color: AppTheme.primaryColor),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: AppTheme.backgroundColor,
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey.shade300)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey.shade300)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide:
+                const BorderSide(color: AppTheme.primaryColor, width: 2)),
+        errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Colors.red)),
+      );
+}
