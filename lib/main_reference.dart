@@ -21,10 +21,10 @@ import 'package:maak/screens/supabase_test_screen.dart';
 // اختر واحد من الخيارات التالية:
 
 // 1. إذا أردت إظهار شاشة اختبار Supabase عند البدء
-const bool SHOW_TEST_SCREEN = true;
+const bool showTestScreen = true;
 
 // 2. إذا أردت الرجوع للشاشة الرئيسية (بعد الانتهاء من الاختبار)
-const bool SHOW_MAIN_APP = false;
+const bool showMainApp = false;
 
 /// ==========================================
 /// INITIALIZATION CODE / كود التهيئة
@@ -40,8 +40,8 @@ void main() async {
 
   // Initialize Supabase
   await Supabase.initialize(
-    url: SupabaseConfig.supabaseUrl,
-    anonKey: SupabaseConfig.supabaseAnonKey,
+    url: SupabaseConfig.url,
+    anonKey: SupabaseConfig.anonKey,
   );
 
   // Initialize Services
@@ -62,10 +62,10 @@ class MaakApp extends StatelessWidget {
     // Select home screen based on configuration
     Widget homeScreen;
 
-    if (SHOW_TEST_SCREEN) {
+    if (showTestScreen) {
       // Show Supabase Test Screen
       homeScreen = const SupabaseTestScreen();
-    } else if (SHOW_MAIN_APP) {
+    } else if (showMainApp) {
       // Show Main App
       homeScreen = session != null ? const MainDashboard() : const LoginScreen();
     } else {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/theme/app_theme.dart';
 
 class ProfileDashboardScreen extends StatefulWidget {
@@ -10,9 +11,61 @@ class ProfileDashboardScreen extends StatefulWidget {
 
 class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
   bool _isDriverMode = false;
+  bool _isLoading = false;
+  List<String> _selectedApps = [];
+
+  // Bypass Auth: Hardcoded UUID for testing
+  final String _testUserId = '9f583f76-963d-425b-8f35-a13123896561';
+
+  final List<String> _paymentOptions = ['My Cash', 'Bankak', 'Fawry', 'Cash'];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() => _isLoading = true);
+    try {
+      final data = await Supabase.instance.client
+          .from('profiles')
+          .select()
+          .eq('id', _testUserId)
+          .single();
+
+      setState(() {
+        _isDriverMode = data['user_role'] == 'driver';
+        _selectedApps = List<String>.from(data['available_payment_apps'] ?? []);
+      });
+    } catch (e) {
+      debugPrint('Error loading profile: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _updatePaymentApps(List<String> apps) async {
+    try {
+      await Supabase.instance.client
+          .from('profiles')
+          .update({'available_payment_apps': apps})
+          .eq('id', _testUserId);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تحديث طرق الدفع')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطأ في التحديث: $e')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('حسابي'),
@@ -34,7 +87,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                 if (_isDriverMode)
                   Positioned(
                     bottom: 0,
-                    right: 0, // Using right since the container is aligned
+                    right: 0,
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -72,7 +125,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
             
             const SizedBox(height: 32),
             
-            // Toggle Driver/Passenger Mode
+            // Toggle Driver/Passenger Mode (Read only for now or update in DB)
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -83,7 +136,10 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                 children: [
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => setState(() => _isDriverMode = false),
+                      onTap: () async {
+                         await Supabase.instance.client.from('profiles').update({'user_role': 'client'}).eq('id', _testUserId);
+                         setState(() => _isDriverMode = false);
+                      },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
@@ -92,7 +148,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                           boxShadow: !_isDriverMode
                               ? [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.05),
+                                    color: Colors.black.withValues(alpha: 0.05),
                                     blurRadius: 4,
                                     offset: const Offset(0, 2),
                                   ),
@@ -112,7 +168,10 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                   ),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => setState(() => _isDriverMode = true),
+                      onTap: () async {
+                         await Supabase.instance.client.from('profiles').update({'user_role': 'driver'}).eq('id', _testUserId);
+                         setState(() => _isDriverMode = true);
+                      },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
@@ -121,7 +180,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                           boxShadow: _isDriverMode
                               ? [
                                   BoxShadow(
-                                    color: AppTheme.primaryColor.withOpacity(0.3),
+                                    color: AppTheme.primaryColor.withValues(alpha: 0.3),
                                     blurRadius: 8,
                                     offset: const Offset(0, 4),
                                   ),
@@ -146,11 +205,43 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
             
             const SizedBox(height: 32),
             
-            // Quick Actions / Stats
-            _isDriverMode ? _buildDriverStats() : _buildPassengerActions(),
+            if (_isDriverMode) _buildDriverSettings() else _buildPassengerActions(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDriverSettings() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'تطبيقات الدفع المتاحة لديك:',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 16),
+        ..._paymentOptions.map((app) {
+          final isSelected = _selectedApps.contains(app);
+          return CheckboxListTile(
+            title: Text(app),
+            value: isSelected,
+            activeColor: AppTheme.primaryColor,
+            onChanged: (bool? value) {
+              setState(() {
+                if (value == true) {
+                  _selectedApps.add(app);
+                } else {
+                  _selectedApps.remove(app);
+                }
+              });
+              _updatePaymentApps(_selectedApps);
+            },
+          );
+        }),
+        const Divider(height: 40),
+        _buildDriverStats(),
+      ],
     );
   }
 
@@ -210,7 +301,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),

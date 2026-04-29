@@ -6,12 +6,27 @@ import 'package:maak/screens/dashboards/admin_dashboard.dart';
 import 'package:maak/screens/dashboards/driver_dashboard.dart';
 import 'package:maak/screens/dashboards/client_dashboard.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:maak/services/profile_service.dart';
 
-class MainDashboard extends ConsumerWidget {
+class MainDashboard extends ConsumerStatefulWidget {
   const MainDashboard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MainDashboard> createState() => _MainDashboardState();
+}
+
+class _MainDashboardState extends ConsumerState<MainDashboard> {
+  @override
+  void initState() {
+    super.initState();
+    if (kDevMode) {
+      // Ensure dummy profile exists in DB
+      ProfileService().ensureProfileExists();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profileAsync = ref.watch(currentProfileProvider);
 
     return profileAsync.when(

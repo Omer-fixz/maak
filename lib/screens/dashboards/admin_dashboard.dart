@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:maak/screens/dashboards/admin/driver_management_screen.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -108,8 +109,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   const SizedBox(height: 12),
                   _SettingsTile(
                     icon: Icons.people_outline_rounded,
-                    title: 'إدارة المستخدمين',
-                    onTap: () {},
+                    title: 'إدارة المستخدمين والأرصدة',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const DriverManagementScreen()),
+                      );
+                    },
                   ),
                   _SettingsTile(
                     icon: Icons.route_rounded,

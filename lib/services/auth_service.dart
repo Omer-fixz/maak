@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:maak/core/constants.dart';
 import 'package:maak/models/user_model.dart';
+import 'package:maak/services/notification_service.dart';
 
 class AuthService {
   final _supabase = Supabase.instance.client;
@@ -44,12 +45,13 @@ class AuthService {
         email: email,
         fullName: fullName,
         phone: phone,
-        role: role,
+        userRole: role,
       );
 
       // إذا كان الـ session موجود مباشرة (email confirmation disabled)
       // نرجع success مع user، وإلا نرجع needsConfirmation
       if (res.session != null) {
+        await NotificationService().updateToken();
         return AuthResult.success(res.user!);
       }
       return AuthResult.needsConfirmation(res.user!);
@@ -84,6 +86,9 @@ class AuthService {
         password: password,
       );
       if (res.user == null) return AuthResult.failure('بيانات غير صحيحة');
+      
+      await NotificationService().updateToken();
+
       return AuthResult.success(res.user!);
     } on AuthException catch (e) {
       return AuthResult.failure(_mapAuthError(e.message));
@@ -161,7 +166,7 @@ class AuthService {
     String? email,
     String? fullName,
     String? phone,
-    String role = 'passenger',
+    String userRole = 'passenger',
   }) async {
     try {
       await _supabase.from(AppConstants.profilesTable).upsert(
@@ -170,7 +175,7 @@ class AuthService {
           'email': email,
           'full_name': fullName,
           'phone': phone,
-          'role': role,
+          'user_role': userRole,
           'is_verified': false,
           'updated_at': DateTime.now().toIso8601String(),
         },

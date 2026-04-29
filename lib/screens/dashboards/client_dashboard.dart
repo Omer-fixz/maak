@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/core/providers/auth_provider.dart';
 import 'package:maak/models/user_model.dart';
-import 'package:maak/screens/home_map_screen.dart';
 import 'package:maak/screens/chat_screen.dart';
 import 'package:maak/screens/trips/trips_screen.dart';
+import 'package:maak/screens/trips/my_trips_screen.dart';
+import 'package:maak/screens/profile/edit_profile_screen.dart';
+import 'package:maak/screens/profile/payment_methods_screen.dart';
 import 'package:maak/theme/app_theme.dart';
-import 'package:maak/screens/dashboards/driver_dashboard.dart'
-    show kPaymentApps;
 
 class ClientDashboard extends ConsumerStatefulWidget {
   const ClientDashboard({super.key});
@@ -26,8 +26,8 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
       body: IndexedStack(
         index: _tab,
         children: const [
-          HomeMapScreen(),
           TripsScreen(),
+          MyTripsScreen(isDriver: false),
           ChatScreen(),
           _ClientProfileTab(),
         ],
@@ -37,13 +37,13 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.map_outlined),
-              selectedIcon: Icon(Icons.map_rounded),
-              label: 'الخريطة'),
+              icon: Icon(Icons.search_outlined),
+              selectedIcon: Icon(Icons.search_rounded),
+              label: 'البحث'),
           NavigationDestination(
               icon: Icon(Icons.directions_car_outlined),
               selectedIcon: Icon(Icons.directions_car_rounded),
-              label: 'الرحلات'),
+              label: 'رحلاتي'),
           NavigationDestination(
               icon: Icon(Icons.chat_bubble_outline_rounded),
               selectedIcon: Icon(Icons.chat_bubble_rounded),
@@ -257,14 +257,14 @@ class _ClientProfileTab extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('حسابي')),
       body: profileAsync.when(
-        data: (p) => _buildProfile(p),
+        data: (p) => _buildProfile(context, p),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => const Center(child: Text('خطأ في تحميل البيانات')),
       ),
     );
   }
 
-  Widget _buildProfile(UserModel? p) {
+  Widget _buildProfile(BuildContext context, UserModel? p) {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
@@ -286,21 +286,24 @@ class _ClientProfileTab extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 32),
-        // لا يوجد محفظة أو وسائل دفع محفوظة للعميل
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.history_rounded,
-                color: AppTheme.primaryColor),
-            title: Text('سجل الرحلات'),
-            trailing: Icon(Icons.chevron_right_rounded),
+            leading: const Icon(Icons.edit_rounded, color: AppTheme.primaryColor),
+            title: const Text('تعديل الملف الشخصي'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen()));
+            },
           ),
         ),
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.settings_rounded,
-                color: AppTheme.primaryColor),
-            title: Text('الإعدادات'),
-            trailing: Icon(Icons.chevron_right_rounded),
+            leading: const Icon(Icons.payment_rounded, color: AppTheme.primaryColor),
+            title: const Text('طرق الدفع'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsScreen(isDriver: false)));
+            },
           ),
         ),
       ],

@@ -44,7 +44,7 @@ const _kMockProfiles = {
 };
 
 /// Provider للـ role الحالي في DEV MODE — يمكن تغييره من الـ Drawer
-final devRoleProvider = StateProvider<String>((ref) => 'client');
+final devRoleProvider = StateProvider<String>((ref) => 'driver');
 
 // ─── Current Profile Provider ─────────────────────────────────────────────────
 

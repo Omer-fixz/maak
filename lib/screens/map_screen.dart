@@ -49,46 +49,36 @@ class _MapScreenState extends State<MapScreen> {
     _initLocation();
     _fetchTrips();
 
-    if (widget.userRole == 'driver' && widget.userId != null) {
-      _locationUpdateTimer = Timer.periodic(
-        const Duration(seconds: 10),
-        (_) => _updateDriverLocation(),
-      );
+    if (widget.userRole == 'driver') {
+      _startDriverTracking();
+    } else {
+      _setupRealtimeTracking();
     }
   }
 
-  @override
-  void dispose() {
-    _locationUpdateTimer?.cancel();
-    _mapController.dispose();
-    super.dispose();
-  }
-
-  // ─── Location ─────────────────────────────────────────────────────────────
-
   Future<void> _initLocation() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
         setState(() => _locationError = true);
         return;
       }
 
-      var permission = await Geolocator.checkPermission();
+      LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          setState(() => _locationError = true);
+          return;
+        }
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+
+      if (permission == LocationPermission.deniedForever) {
         setState(() => _locationError = true);
         return;
       }
 
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
-
+      final pos = await Geolocator.getCurrentPosition();
       if (!mounted) return;
       setState(() {
         _currentLocation = LatLng(pos.latitude, pos.longitude);
@@ -100,18 +90,107 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  Future<void> _updateDriverLocation() async {
+  void _startDriverTracking() async {
+    // Check if trip is active first
+    if (widget.tripId != null) {
+      final res = await _supabase.from('trips').select('status').eq('id', widget.tripId!).single();
+      if (res['status'] != 'active') return;
+    }
+
+    _locationUpdateTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) async {
+        if (widget.tripId == null) return;
+        
+        // Double check status before update
+        final res = await _supabase.from('trips').select('status').eq('id', widget.tripId!).single();
+        if (res['status'] != 'active') {
+          _locationUpdateTimer?.cancel();
+          return;
+        }
+
+        _updateLiveTracking();
+      },
+    );
+  }
+
+  void _setupRealtimeTracking() {
+    if (widget.tripId == null) return;
+    
+    _supabase
+        .from('trips')
+        .stream(primaryKey: ['id'])
+        .eq('id', widget.tripId!)
+        .listen((data) {
+          if (data.isNotEmpty) {
+            final trip = data.first;
+            final lat = trip['current_lat'];
+            final lng = trip['current_lng'];
+            final status = trip['status'];
+
+            if (lat != null && lng != null) {
+              final newPos = LatLng(lat, lng);
+              _animateMarker(newPos);
+            }
+
+            if (status == 'completed' || status == 'cancelled') {
+              // Optionally show a message or redirect
+            }
+          }
+        });
+  }
+
+  LatLng? _currentDriverPos;
+  
+  // Animation related
+  double _animValue = 0.0;
+  LatLng? _oldDriverPos;
+  LatLng? _targetDriverPos;
+  Timer? _animTimer;
+
+  void _animateMarker(LatLng target) {
+    if (_currentDriverPos == null) {
+      setState(() => _currentDriverPos = target);
+      return;
+    }
+    
+    _oldDriverPos = _currentDriverPos;
+    _targetDriverPos = target;
+    _animValue = 0.0;
+    
+    _animTimer?.cancel();
+    _animTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
+      setState(() {
+        _animValue += 0.05; // 1 second total animation
+        if (_animValue >= 1.0) {
+          _currentDriverPos = _targetDriverPos;
+          timer.cancel();
+        } else {
+          final lat = _oldDriverPos!.latitude + (_targetDriverPos!.latitude - _oldDriverPos!.latitude) * _animValue;
+          final lng = _oldDriverPos!.longitude + (_targetDriverPos!.longitude - _oldDriverPos!.longitude) * _animValue;
+          _currentDriverPos = LatLng(lat, lng);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _locationUpdateTimer?.cancel();
+    _animTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _updateLiveTracking() async {
+    if (widget.tripId == null) return;
     try {
       final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
-      await _supabase.from('profiles').update({
+      await _supabase.from('trips').update({
         'current_lat': pos.latitude,
         'current_lng': pos.longitude,
-        'last_seen': DateTime.now().toIso8601String(),
-      }).eq('id', widget.userId!);
+      }).eq('id', widget.tripId!);
     } catch (_) {}
   }
 
@@ -156,16 +235,16 @@ class _MapScreenState extends State<MapScreen> {
       ));
     }
 
-    // ② marker السائق (أزرق) — إذا مُرِّر من الخارج
-    if (widget.driverLocation != null) {
+    // ② marker السائق (أزرق)
+    if (_currentDriverPos != null) {
       markers.add(Marker(
-        point: widget.driverLocation!,
+        point: _currentDriverPos!,
         width: 52,
         height: 52,
         child: _LabeledMarker(
           icon: Icons.directions_car_rounded,
           color: Colors.blue.shade700,
-          label: 'السائق',
+          label: 'السائق (مباشر)',
         ),
       ));
     }
@@ -186,9 +265,9 @@ class _MapScreenState extends State<MapScreen> {
 
     // ④ markers الرحلات من Supabase
     for (final trip in _trips) {
-      if (trip.startLat != null && trip.startLng != null) {
+      if (trip.pickupLat != null && trip.pickupLng != null) {
         markers.add(Marker(
-          point: LatLng(trip.startLat!, trip.startLng!),
+          point: LatLng(trip.pickupLat!, trip.pickupLng!),
           width: 44,
           height: 44,
           child: _TripMarker(
@@ -198,9 +277,9 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ));
       }
-      if (trip.endLat != null && trip.endLng != null) {
+      if (trip.destLat != null && trip.destLng != null) {
         markers.add(Marker(
-          point: LatLng(trip.endLat!, trip.endLng!),
+          point: LatLng(trip.destLat!, trip.destLng!),
           width: 44,
           height: 44,
           child: _TripMarker(
@@ -396,14 +475,14 @@ class _MapScreenState extends State<MapScreen> {
   PolylineLayer _buildPolylines() {
     final polylines = <Polyline>[];
     for (final trip in _trips) {
-      if (trip.startLat != null &&
-          trip.startLng != null &&
-          trip.endLat != null &&
-          trip.endLng != null) {
+      if (trip.pickupLat != null &&
+          trip.pickupLng != null &&
+          trip.destLat != null &&
+          trip.destLng != null) {
         polylines.add(Polyline(
           points: [
-            LatLng(trip.startLat!, trip.startLng!),
-            LatLng(trip.endLat!, trip.endLng!),
+            LatLng(trip.pickupLat!, trip.pickupLng!),
+            LatLng(trip.destLat!, trip.destLng!),
           ],
           color: AppTheme.accentColor.withValues(alpha: 0.8),
           strokeWidth: 3.5,

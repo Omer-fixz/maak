@@ -1,149 +1,170 @@
 class TripModel {
   final String id;
   final String driverId;
-  final String origin;
-  final String destination;
+  final String startLocationName; // Changed from origin
+  final String endLocationName;   // Changed from destination
   final String departureTime;
   final String? arrivalTime;
   final int availableSeats;
-  final double pricePerSeat;
+  final double price;             // Changed from pricePerSeat
   final String vehicleType;
-  final String status;
+  final String status; // 'active' | 'completed' | 'cancelled'
   final String? notes;
+  final String? description;
+  final String? meetingPoint;
   final String? createdAt;
   final String? updatedAt;
   final String paymentType; // 'cash' | 'digital' | 'pending'
 
-  // إحداثيات نقطة الانطلاق والوجهة
-  final double? startLat;
-  final double? startLng;
-  final double? endLat;
-  final double? endLng;
+  // Coordinates from trip table
+  final double? pickupLat;
+  final double? pickupLng;
+  final double? destLat;
+  final double? destLng;
+
+  // Additional map coordinates
+  final String? startCoords;
+  final String? endCoords;
 
   TripModel({
     required this.id,
     required this.driverId,
-    required this.origin,
-    required this.destination,
+    required this.startLocationName,
+    required this.endLocationName,
     required this.departureTime,
     this.arrivalTime,
     required this.availableSeats,
-    required this.pricePerSeat,
+    required this.price,
     required this.vehicleType,
     required this.status,
     this.notes,
+    this.description,
+    this.meetingPoint,
     this.createdAt,
     this.updatedAt,
     this.paymentType = 'pending',
-    this.startLat,
-    this.startLng,
-    this.endLat,
-    this.endLng,
+    this.pickupLat,
+    this.pickupLng,
+    this.destLat,
+    this.destLng,
+    this.startCoords,
+    this.endCoords,
   });
 
+  // Helper getters for compatibility if needed
+  String get origin => startLocationName;
+  String get destination => endLocationName;
+  double get pricePerSeat => price;
+
+  double? get startLat => pickupLat;
+  double? get startLng => pickupLng;
+  double? get endLat => destLat;
+  double? get endLng => destLng;
+
+  bool get hasCoords =>
+      (pickupLat != null &&
+      pickupLng != null &&
+      destLat != null &&
+      destLng != null) || (startCoords != null && endCoords != null);
+
   factory TripModel.fromJson(Map<String, dynamic> json) {
-    double? sLat, sLng, eLat, eLng;
-
-    final start = json['start_location'];
-    final end = json['end_location'];
-
-    if (start is Map) {
-      sLat = (start['lat'] as num?)?.toDouble();
-      sLng = (start['lng'] as num?)?.toDouble();
-    }
-    if (end is Map) {
-      eLat = (end['lat'] as num?)?.toDouble();
-      eLng = (end['lng'] as num?)?.toDouble();
-    }
-
     return TripModel(
       id: json['id'] as String,
       driverId: json['driver_id'] as String? ?? '',
-      origin: json['origin'] as String? ?? '',
-      destination: json['destination'] as String? ?? '',
+      startLocationName: json['start_location_name'] as String? ?? '',
+      endLocationName: json['end_location_name'] as String? ?? '',
       departureTime: json['departure_time'] as String? ?? '',
       arrivalTime: json['arrival_time'] as String?,
       availableSeats: json['available_seats'] as int? ?? 0,
-      pricePerSeat: (json['price_per_seat'] as num?)?.toDouble() ?? 0,
+      price: (json['price'] as num?)?.toDouble() ?? 0,
       vehicleType: json['vehicle_type'] as String? ?? '',
       status: json['status'] as String? ?? 'active',
       notes: json['notes'] as String?,
+      description: json['description'] as String?,
+      meetingPoint: json['meeting_point'] as String?,
       createdAt: json['created_at'] as String?,
       updatedAt: json['updated_at'] as String?,
       paymentType: json['payment_type'] as String? ?? 'pending',
-      startLat: sLat ?? (json['start_lat'] as num?)?.toDouble(),
-      startLng: sLng ?? (json['start_lng'] as num?)?.toDouble(),
-      endLat: eLat ?? (json['end_lat'] as num?)?.toDouble(),
-      endLng: eLng ?? (json['end_lng'] as num?)?.toDouble(),
+      pickupLat: (json['pickup_lat'] as num?)?.toDouble(),
+      pickupLng: (json['pickup_lng'] as num?)?.toDouble(),
+      destLat: (json['dest_lat'] as num?)?.toDouble(),
+      destLng: (json['dest_lng'] as num?)?.toDouble(),
+      startCoords: json['start_coords'] as String?,
+      endCoords: json['end_coords'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'driver_id': driverId,
-        'origin': origin,
-        'destination': destination,
+        'start_location_name': startLocationName,
+        'end_location_name': endLocationName,
         'departure_time': departureTime,
         'arrival_time': arrivalTime,
         'available_seats': availableSeats,
-        'price_per_seat': pricePerSeat,
+        'price': price,
         'vehicle_type': vehicleType,
         'status': status,
         'notes': notes,
+        'description': description,
+        'meeting_point': meetingPoint,
         'created_at': createdAt,
         'updated_at': updatedAt,
         'payment_type': paymentType,
-        'start_location': {'lat': startLat, 'lng': startLng},
-        'end_location': {'lat': endLat, 'lng': endLng},
+        'pickup_lat': pickupLat,
+        'pickup_lng': pickupLng,
+        'dest_lat': destLat,
+        'dest_lng': destLng,
+        'start_coords': startCoords,
+        'end_coords': endCoords,
       };
 
   TripModel copyWith({
     String? id,
     String? driverId,
-    String? origin,
-    String? destination,
+    String? startLocationName,
+    String? endLocationName,
     String? departureTime,
     String? arrivalTime,
     int? availableSeats,
-    double? pricePerSeat,
+    double? price,
     String? vehicleType,
     String? status,
     String? notes,
+    String? description,
+    String? meetingPoint,
     String? createdAt,
     String? updatedAt,
-    double? startLat,
-    double? startLng,
-    double? endLat,
-    double? endLng,
+    String? paymentType,
+    double? pickupLat,
+    double? pickupLng,
+    double? destLat,
+    double? destLng,
+    String? startCoords,
+    String? endCoords,
   }) =>
       TripModel(
         id: id ?? this.id,
         driverId: driverId ?? this.driverId,
-        origin: origin ?? this.origin,
-        destination: destination ?? this.destination,
+        startLocationName: startLocationName ?? this.startLocationName,
+        endLocationName: endLocationName ?? this.endLocationName,
         departureTime: departureTime ?? this.departureTime,
         arrivalTime: arrivalTime ?? this.arrivalTime,
         availableSeats: availableSeats ?? this.availableSeats,
-        pricePerSeat: pricePerSeat ?? this.pricePerSeat,
+        price: price ?? this.price,
         vehicleType: vehicleType ?? this.vehicleType,
         status: status ?? this.status,
         notes: notes ?? this.notes,
+        description: description ?? this.description,
+        meetingPoint: meetingPoint ?? this.meetingPoint,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
-        startLat: startLat ?? this.startLat,
-        startLng: startLng ?? this.startLng,
-        endLat: endLat ?? this.endLat,
-        endLng: endLng ?? this.endLng,
+        paymentType: paymentType ?? this.paymentType,
+        pickupLat: pickupLat ?? this.pickupLat,
+        pickupLng: pickupLng ?? this.pickupLng,
+        destLat: destLat ?? this.destLat,
+        destLng: destLng ?? this.destLng,
+        startCoords: startCoords ?? this.startCoords,
+        endCoords: endCoords ?? this.endCoords,
       );
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || (other is TripModel && other.id == id);
-
-  @override
-  int get hashCode => id.hashCode;
-
-  @override
-  String toString() =>
-      'TripModel(id: $id, from: $origin to: $destination, seats: $availableSeats)';
 }

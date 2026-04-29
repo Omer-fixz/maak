@@ -16,8 +16,8 @@ class SupabaseService {
 
   Future<void> initialize() async {
     await Supabase.initialize(
-      url: SupabaseConfig.supabaseUrl,
-      anonKey: SupabaseConfig.supabaseAnonKey,
+      url: SupabaseConfig.url,
+      anonKey: SupabaseConfig.anonKey,
     );
     _client = Supabase.instance.client;
   }
@@ -97,3 +97,4 @@ class SupabaseService {
     await _client.storage.from(bucket).remove([path]);
   }
 }
+

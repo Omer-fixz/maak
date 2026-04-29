@@ -210,6 +210,37 @@ class _TripsListScreenState extends State<TripsListScreen> {
                 ),
               ],
             ),
+            if (trip.meetingPoint != null && trip.meetingPoint!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(Icons.meeting_room, size: 16, color: Colors.blueGrey),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'نقطة التجمع: ${trip.meetingPoint}',
+                      style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (trip.description != null && trip.description!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.description, size: 16, color: Colors.blueGrey),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      trip.description!,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
 
             // Seats and price info
@@ -218,7 +249,7 @@ class _TripsListScreenState extends State<TripsListScreen> {
               children: [
                 Chip(
                   label: Text('${trip.availableSeats} مقاعد متاحة'),
-                  backgroundColor: Colors.greenAccent.withOpacity(0.3),
+                  backgroundColor: Colors.greenAccent.withValues(alpha: 0.3),
                 ),
                 Text(
                   '${trip.pricePerSeat.toStringAsFixed(2)} ريال',
@@ -257,26 +288,84 @@ class _TripsListScreenState extends State<TripsListScreen> {
     switch (status.toLowerCase()) {
       case 'available':
       case 'متاحة':
-        return Colors.green.withOpacity(0.2);
+        return Colors.green.withValues(alpha: 0.2);
       case 'full':
       case 'ممتلئة':
-        return Colors.red.withOpacity(0.2);
+        return Colors.red.withValues(alpha: 0.2);
       case 'cancelled':
       case 'ملغاة':
-        return Colors.red.withOpacity(0.2);
+        return Colors.red.withValues(alpha: 0.2);
       default:
-        return Colors.grey.withOpacity(0.2);
+        return Colors.grey.withValues(alpha: 0.2);
     }
   }
 
   /// Handle booking a trip
   void _bookTrip(TripModel trip) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم حجز الرحلة من ${trip.origin} إلى ${trip.destination}'),
-        duration: const Duration(seconds: 2),
+    final noteController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تأكيد الحجز'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('هل تريد حجز مقعد في الرحلة المتوجهة إلى ${trip.destination}؟'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: noteController,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظة للسائق (اختياري)',
+                hintText: 'مثال: سأنتظرك عند الزاوية',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final clientNote = noteController.text.trim();
+              Navigator.pop(context);
+              await _processBooking(trip, clientNote);
+            },
+            child: const Text('تأكيد الحجز'),
+          ),
+        ],
       ),
     );
-    // TODO: Implement actual booking logic
+  }
+
+  Future<void> _processBooking(TripModel trip, String clientNote) async {
+    try {
+      final user = supabase.auth.currentUser;
+      final userId = user?.id ?? '9f583f76-963d-425b-8f35-a13123896561'; // Fallback for testing
+
+      await supabase.from('bookings').insert({
+        'trip_id': trip.id,
+        'passenger_id': userId,
+        'status': 'pending',
+        'client_note': clientNote,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إرسال طلب الحجز بنجاح')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('خطأ في عملية الحجز: $e')),
+        );
+      }
+    }
   }
 }

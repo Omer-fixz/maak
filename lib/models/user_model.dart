@@ -9,6 +9,7 @@ class UserModel {
   final double? currentLat;
   final double? currentLng;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
   // السائق فقط — قائمة وسائل الدفع المتاحة
   final List<String> availablePaymentApps;
 
@@ -23,6 +24,7 @@ class UserModel {
     this.currentLat,
     this.currentLng,
     this.createdAt,
+    this.updatedAt,
     this.availablePaymentApps = const [],
   });
 
@@ -42,12 +44,15 @@ class UserModel {
         phone: json['phone'] as String?,
         fullName: json['full_name'] as String?,
         avatarUrl: json['avatar_url'] as String?,
-        role: json['role'] as String? ?? 'client',
+        role: json['user_role'] as String? ?? json['role'] as String? ?? 'client',
         isVerified: json['is_verified'] as bool? ?? false,
         currentLat: (json['current_lat'] as num?)?.toDouble(),
         currentLng: (json['current_lng'] as num?)?.toDouble(),
         createdAt: json['created_at'] != null
             ? DateTime.tryParse(json['created_at'] as String)
+            : null,
+        updatedAt: json['updated_at'] != null
+            ? DateTime.tryParse(json['updated_at'] as String)
             : null,
         availablePaymentApps:
             (json['available_payment_apps'] as List<dynamic>?)
@@ -67,6 +72,7 @@ class UserModel {
         'current_lat': currentLat,
         'current_lng': currentLng,
         'created_at': createdAt?.toIso8601String(),
+        'updated_at': updatedAt?.toIso8601String(),
         'available_payment_apps': availablePaymentApps,
       };
 
@@ -76,6 +82,7 @@ class UserModel {
     double? currentLat,
     double? currentLng,
     List<String>? availablePaymentApps,
+    DateTime? updatedAt,
   }) =>
       UserModel(
         id: id,
@@ -88,6 +95,7 @@ class UserModel {
         currentLat: currentLat ?? this.currentLat,
         currentLng: currentLng ?? this.currentLng,
         createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
         availablePaymentApps:
             availablePaymentApps ?? this.availablePaymentApps,
       );

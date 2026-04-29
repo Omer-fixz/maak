@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/theme/app_theme.dart';
 
 class ChatScreen extends StatelessWidget {
-  const ChatScreen({super.key});
+  final bool isDriver;
+  const ChatScreen({super.key, this.isDriver = false});
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +76,12 @@ class ChatScreen extends StatelessWidget {
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const ChatDetailScreen()),
+                MaterialPageRoute(
+                  builder: (context) => ChatDetailScreen(
+                    isDriver: isDriver,
+                    recipientName: 'أحمد محمد',
+                  ),
+                ),
               );
             },
           );
@@ -85,13 +92,68 @@ class ChatScreen extends StatelessWidget {
 }
 
 // Sub-screen for actual chat inside the same file for simplicity
-class ChatDetailScreen extends StatelessWidget {
-  const ChatDetailScreen({super.key});
+class ChatDetailScreen extends StatefulWidget {
+  final bool isDriver;
+  final String recipientName;
+  final String? bookingId;
+
+  const ChatDetailScreen({
+    super.key,
+    required this.isDriver,
+    required this.recipientName,
+    this.bookingId,
+  });
+
+  @override
+  State<ChatDetailScreen> createState() => _ChatDetailScreenState();
+}
+
+class _ChatDetailScreenState extends State<ChatDetailScreen> {
+  final TextEditingController _messageController = TextEditingController();
+
+  final List<String> driverQuickReplies = [
+    'أنا في نقطة التجمع',
+    'سأصل خلال 5 دقائق',
+    'هناك زحام مروري',
+  ];
+
+  final List<String> passengerQuickReplies = [
+    'أنا قادم الآن',
+    'أنا في الموقع تماماً',
+    'انتظرني من فضلك',
+  ];
+
+  void _sendQuickReply(String message) async {
+    // Simulate sending or update Supabase if bookingId is provided
+    if (widget.bookingId != null) {
+      try {
+        await Supabase.instance.client
+            .from('bookings')
+            .update({'last_status_msg': message})
+            .eq('id', widget.bookingId!);
+      } catch (e) {
+        debugPrint('Error updating last_status_msg: $e');
+      }
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم الإرسال: $message'),
+          backgroundColor: AppTheme.primaryColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final quickReplies = widget.isDriver ? driverQuickReplies : passengerQuickReplies;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFE5DDD5), // WhatsApp-like background
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         backgroundColor: AppTheme.primaryColor,
         iconTheme: const IconThemeData(color: AppTheme.white),
@@ -123,11 +185,12 @@ class ChatDetailScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(width: 12),
-            const Column(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('أحمد محمد', style: TextStyle(color: AppTheme.white, fontSize: 16)),
-                Text('سائق معتمد', style: TextStyle(color: AppTheme.accentColor, fontSize: 12)),
+                Text(widget.recipientName, style: const TextStyle(color: AppTheme.white, fontSize: 16)),
+                Text(widget.isDriver ? 'راكب' : 'سائق معتمد',
+                    style: const TextStyle(color: AppTheme.accentColor, fontSize: 12)),
               ],
             ),
           ],
@@ -152,9 +215,33 @@ class ChatDetailScreen extends StatelessWidget {
               ],
             ),
           ),
+          // Quick Replies
+          Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              itemCount: quickReplies.length,
+              itemBuilder: (context, index) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 8.0),
+                  child: ActionChip(
+                    label: Text(
+                      quickReplies[index],
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                    backgroundColor: AppTheme.primaryColor,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    onPressed: () => _sendQuickReply(quickReplies[index]),
+                  ),
+                );
+              },
+            ),
+          ),
           // Chat Input
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             color: Colors.transparent,
             child: Row(
               children: [
@@ -163,15 +250,23 @@ class ChatDetailScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppTheme.white,
                       borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 5,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        SizedBox(width: 12),
-                        Icon(Icons.emoji_emotions_outlined, color: Colors.grey),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 12),
+                        const Icon(Icons.emoji_emotions_outlined, color: Colors.grey),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
-                            decoration: InputDecoration(
+                            controller: _messageController,
+                            decoration: const InputDecoration(
                               hintText: 'اكتب رسالة...',
                               border: InputBorder.none,
                             ),
@@ -187,7 +282,12 @@ class ChatDetailScreen extends StatelessWidget {
                   backgroundColor: AppTheme.primaryColor,
                   child: IconButton(
                     icon: const Icon(Icons.send, color: AppTheme.white),
-                    onPressed: () {},
+                    onPressed: () {
+                      if (_messageController.text.isNotEmpty) {
+                        _sendQuickReply(_messageController.text);
+                        _messageController.clear();
+                      }
+                    },
                   ),
                 ),
               ],
@@ -228,7 +328,7 @@ class ChatBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 2,
               offset: const Offset(0, 1),
             ),

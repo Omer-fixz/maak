@@ -39,7 +39,7 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
       setState(() {
         connectionStatus = '✅ متصل بـ Supabase بنجاح!';
         testData = {
-          'Supabase URL': SupabaseConfig.supabaseUrl,
+          'Supabase URL': SupabaseConfig.url,
           'Project ID': 'okbfpyfmdldbsmxjegdy',
           'Auth Status': session != null ? 'Authenticated' : 'Not Authenticated',
           'Test Query': 'Success - Retrieved data from profiles table',
@@ -126,7 +126,7 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             valueColor: AlwaysStoppedAnimation(
-                              Colors.white.withOpacity(0.8),
+                              Colors.white.withValues(alpha: 0.8),
                             ),
                           ),
                         )
@@ -251,7 +251,7 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
                       ),
                     ),
                   );
-                }).toList(),
+                }),
               ],
 
               // Info Section
@@ -281,7 +281,7 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'URL: ${SupabaseConfig.supabaseUrl}\n'
+                      'URL: ${SupabaseConfig.url}\n'
                       'Project: okbfpyfmdldbsmxjegdy\n'
                       'Status: ${connectionStatus ?? "لم يتم الاختبار بعد"}',
                       style: TextStyle(
@@ -300,3 +300,4 @@ class _SupabaseTestScreenState extends State<SupabaseTestScreen> {
     );
   }
 }
+
