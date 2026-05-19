@@ -27,7 +27,7 @@ class ProfileService {
   Future<void> ensureProfileExists() async {
     if (!kDevMode) return;
 
-    final userId = AppConstants.dummyUserId;
+    const userId = AppConstants.dummyUserId;
     final profile = await getProfile(userId);
 
     if (profile == null) {

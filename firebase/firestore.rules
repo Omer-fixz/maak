@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Orders use non-guessable document IDs (ULID/UUID). Delivery completion with GPS
+// proximity MUST go through the Cloud Function `markOrderDelivered` (Admin SDK),
+// because Firestore rules cannot safely compute haversine distance.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOrderParty(data) {
+      return signedIn() &&
+        (request.auth.uid == data.customerId || request.auth.uid == data.agentId);
+    }
+
+    function isNonGuessableId(id) {
+      // Reject short incremental-style IDs; prefer ULID (26) or UUID (36).
+      return id is string && id.size() >= 20 && id.size() <= 36;
+    }
+
+    function clientSetsDelivered() {
+      return resource.data.status != 'delivered' &&
+        request.resource.data.status == 'delivered';
+    }
+
+    match /orders/{orderId} {
+      allow read: if signedIn() &&
+        isNonGuessableId(orderId) &&
+        isOrderParty(resource.data);
+
+      allow create: if signedIn() &&
+        isNonGuessableId(orderId) &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasAll(['customerId', 'status', 'createdAt', 'publicId']);
+
+      // Customer + assigned agent can mutate fields, but never mark delivered from a client.
+      allow update: if signedIn() &&
+        isNonGuessableId(orderId) &&
+        isOrderParty(resource.data) &&
+        !clientSetsDelivered();
+
+      allow delete: if false;
+    }
+  }
+}

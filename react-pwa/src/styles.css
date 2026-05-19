@@ -1,0 +1,26 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #0a1224;
+  background: #f5f7fb;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.header {
+  padding: 12px 16px;
+  background: #0d47a1;
+  color: #fff;
+}
+
+.map-shell {
+  flex: 1;
+  min-height: 0;
+}

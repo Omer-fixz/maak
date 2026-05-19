@@ -1,8 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/core/providers/auth_provider.dart';
+import 'package:maak/core/utils/image_manager.dart';
+import 'package:maak/widgets/loading_overlay.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -14,7 +19,9 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _imageManager = ImageManager();
   bool _isLoading = false;
 
   @override
@@ -24,6 +31,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final p = ref.read(currentProfileProvider).value;
       if (p != null) {
         _nameController.text = p.fullName ?? '';
+        _emailController.text = p.email ?? '';
         _phoneController.text = p.phone ?? '';
       }
     });
@@ -32,8 +40,47 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _emailController.dispose();
     _phoneController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    
+    if (pickedFile != null) {
+      AppLoader.show(context);
+      try {
+        final url = await _imageManager.uploadImage(
+          file: File(pickedFile.path),
+          type: UploadType.public,
+          folder: 'avatars',
+        );
+
+        if (url != null) {
+          final success = await _imageManager.updateProfileAvatar(url);
+          if (success) {
+            ref.invalidate(currentProfileProvider);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('تم تحديث الصورة بنجاح')),
+              );
+            }
+          }
+        } else {
+          throw Exception('فشل رفع الصورة');
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('خطأ: $e')),
+          );
+        }
+      } finally {
+        AppLoader.hide();
+      }
+    }
   }
 
   Future<void> _saveProfile() async {
@@ -44,8 +91,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final uid = Supabase.instance.client.auth.currentUser?.id;
       if (uid == null) throw Exception('المستخدم غير مسجل الدخول');
 
+      // 1. Update Auth Email if changed
+      final currentEmail = Supabase.instance.client.auth.currentUser?.email;
+      if (_emailController.text.trim() != currentEmail) {
+        await Supabase.instance.client.auth.updateUser(
+            UserAttributes(email: _emailController.text.trim()));
+      }
+
+      // 2. Update Profile Table
       await Supabase.instance.client.from('profiles').update({
         'full_name': _nameController.text.trim(),
+        'email': _emailController.text.trim(),
         'phone': _phoneController.text.trim(),
       }).eq('id', uid);
 
@@ -70,6 +126,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final profile = ref.watch(currentProfileProvider).value;
+
     return Scaffold(
       appBar: AppBar(title: const Text('تعديل الملف الشخصي')),
       body: _isLoading
@@ -82,10 +140,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   Center(
                     child: Stack(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 50,
                           backgroundColor: AppTheme.accentColor,
-                          child: Icon(Icons.person, size: 50, color: AppTheme.white),
+                          backgroundImage: profile?.avatarUrl != null
+                              ? CachedNetworkImageProvider(profile!.avatarUrl!)
+                              : null,
+                          child: profile?.avatarUrl == null
+                              ? const Icon(Icons.person, size: 50, color: AppTheme.white)
+                              : null,
                         ),
                         Positioned(
                           bottom: 0,
@@ -97,11 +160,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                             child: IconButton(
                               icon: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('سيتم إضافة تغيير الصورة قريباً')),
-                                );
-                              },
+                              onPressed: _pickAndUploadAvatar,
                             ),
                           ),
                         ),
@@ -116,6 +175,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       prefixIcon: Icon(Icons.person),
                     ),
                     validator: (v) => v!.isEmpty ? 'الاسم مطلوب' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'البريد الإلكتروني',
+                      prefixIcon: Icon(Icons.email),
+                    ),
+                    validator: (v) => v!.isEmpty ? 'البريد الإلكتروني مطلوب' : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(

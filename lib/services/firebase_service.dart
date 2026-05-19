@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:maak/core/orders/public_order_id.dart';
 import 'firebase_options.dart' as firebase_options;
 
 class FirebaseService {
@@ -71,6 +72,22 @@ class FirebaseService {
   ) async {
     final docRef = await _firestore.collection(collection).add(data);
     return docRef.id;
+  }
+
+  /// Firestore `orders` docs keyed by ULID (see `firebase/firestore.rules`).
+  Future<String> createOrderWithPublicId({
+    required String customerId,
+    required Map<String, dynamic> fields,
+  }) async {
+    final publicId = PublicOrderId.generate();
+    await _firestore.collection('orders').doc(publicId).set({
+      ...fields,
+      'customerId': customerId,
+      'publicId': publicId,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return publicId;
   }
 
   Future<void> updateData(

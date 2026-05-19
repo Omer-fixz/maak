@@ -1,42 +1,50 @@
+import 'package:isar_community/isar.dart';
+import 'package:ulid/ulid.dart';
+
+part 'trip_model.g.dart';
+
+@collection
 class TripModel {
-  final String id;
-  final String driverId;
-  final String startLocationName; // Changed from origin
-  final String endLocationName;   // Changed from destination
-  final String departureTime;
-  final String? arrivalTime;
-  final int availableSeats;
-  final double price;             // Changed from pricePerSeat
-  final String vehicleType;
-  final String status; // 'active' | 'completed' | 'cancelled'
-  final String? notes;
-  final String? description;
-  final String? meetingPoint;
-  final String? createdAt;
-  final String? updatedAt;
-  final String paymentType; // 'cash' | 'digital' | 'pending'
+  Id localId = Isar.autoIncrement;
 
-  // Coordinates from trip table
-  final double? pickupLat;
-  final double? pickupLng;
-  final double? destLat;
-  final double? destLng;
+  @Index(unique: true, replace: true)
+  late String id; // ULID
+  
+  late String driverId;
+  late String startLocationName;
+  late String endLocationName;
+  late String departureTime;
+  String? arrivalTime;
+  late int availableSeats;
+  late double price;
+  late String vehicleType;
+  late String status; // 'active' | 'completed' | 'cancelled'
+  String? notes;
+  String? description;
+  String? meetingPoint;
+  String? createdAt;
+  String? updatedAt;
+  late String paymentType;
 
-  // Additional map coordinates
-  final String? startCoords;
-  final String? endCoords;
+  double? pickupLat;
+  double? pickupLng;
+  double? destLat;
+  double? destLng;
+
+  @Index()
+  bool isSynced = false;
 
   TripModel({
-    required this.id,
-    required this.driverId,
-    required this.startLocationName,
-    required this.endLocationName,
-    required this.departureTime,
+    this.id = '',
+    this.driverId = '',
+    this.startLocationName = '',
+    this.endLocationName = '',
+    this.departureTime = '',
     this.arrivalTime,
-    required this.availableSeats,
-    required this.price,
-    required this.vehicleType,
-    required this.status,
+    this.availableSeats = 0,
+    this.price = 0.0,
+    this.vehicleType = '',
+    this.status = 'active',
     this.notes,
     this.description,
     this.meetingPoint,
@@ -47,11 +55,44 @@ class TripModel {
     this.pickupLng,
     this.destLat,
     this.destLng,
-    this.startCoords,
-    this.endCoords,
   });
 
-  // Helper getters for compatibility if needed
+  static TripModel createNew({
+    required String driverId,
+    required String startLocationName,
+    required String endLocationName,
+    required String departureTime,
+    required int availableSeats,
+    required double price,
+    required String vehicleType,
+    String? description,
+    double? pickupLat,
+    double? pickupLng,
+    double? destLat,
+    double? destLng,
+  }) {
+    return TripModel()
+      ..id = Ulid().toString()
+      ..driverId = driverId
+      ..startLocationName = startLocationName
+      ..endLocationName = endLocationName
+      ..departureTime = departureTime
+      ..availableSeats = availableSeats
+      ..price = price
+      ..vehicleType = vehicleType
+      ..status = 'active'
+      ..description = description
+      ..paymentType = 'pending'
+      ..pickupLat = pickupLat
+      ..pickupLng = pickupLng
+      ..destLat = destLat
+      ..destLng = destLng
+      ..isSynced = false
+      ..createdAt = DateTime.now().toIso8601String()
+      ..updatedAt = DateTime.now().toIso8601String();
+  }
+
+  // Helper getters for compatibility
   String get origin => startLocationName;
   String get destination => endLocationName;
   double get pricePerSeat => price;
@@ -65,11 +106,11 @@ class TripModel {
       (pickupLat != null &&
       pickupLng != null &&
       destLat != null &&
-      destLng != null) || (startCoords != null && endCoords != null);
+      destLng != null);
 
   factory TripModel.fromJson(Map<String, dynamic> json) {
     return TripModel(
-      id: json['id'] as String,
+      id: json['id'] as String? ?? '',
       driverId: json['driver_id'] as String? ?? '',
       startLocationName: json['start_location_name'] as String? ?? '',
       endLocationName: json['end_location_name'] as String? ?? '',
@@ -89,8 +130,6 @@ class TripModel {
       pickupLng: (json['pickup_lng'] as num?)?.toDouble(),
       destLat: (json['dest_lat'] as num?)?.toDouble(),
       destLng: (json['dest_lng'] as num?)?.toDouble(),
-      startCoords: json['start_coords'] as String?,
-      endCoords: json['end_coords'] as String?,
     );
   }
 
@@ -115,8 +154,6 @@ class TripModel {
         'pickup_lng': pickupLng,
         'dest_lat': destLat,
         'dest_lng': destLng,
-        'start_coords': startCoords,
-        'end_coords': endCoords,
       };
 
   TripModel copyWith({
@@ -140,8 +177,6 @@ class TripModel {
     double? pickupLng,
     double? destLat,
     double? destLng,
-    String? startCoords,
-    String? endCoords,
   }) =>
       TripModel(
         id: id ?? this.id,
@@ -164,7 +199,5 @@ class TripModel {
         pickupLng: pickupLng ?? this.pickupLng,
         destLat: destLat ?? this.destLat,
         destLng: destLng ?? this.destLng,
-        startCoords: startCoords ?? this.startCoords,
-        endCoords: endCoords ?? this.endCoords,
       );
 }

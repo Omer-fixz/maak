@@ -1,4 +1,5 @@
 import 'package:url_launcher/url_launcher.dart';
+import '../constants.dart';
 
 /// Singleton يحمل كل إعدادات التطبيق ودوال الاتصال
 class SupabaseConfig {
@@ -7,9 +8,9 @@ class SupabaseConfig {
   static final SupabaseConfig instance = SupabaseConfig._();
 
   // ─── Supabase ─────────────────────────────────────────────────────────────
-  final String supabaseUrl = 'https://okbfpyfmdldbsmxjegdy.supabase.co';
-  final String supabaseAnonKey =
-      'sb_publishable_e_ll3kfNTRu8EOsyzr4wcQ_6Oeh0PPp';
+  // يتم جلب القيم الآن من AppConstants التي تقرأ من .env
+  final String supabaseUrl = AppConstants.supabaseUrl;
+  final String supabaseAnonKey = AppConstants.supabaseAnonKey;
 
   // ─── Oracle Server ────────────────────────────────────────────────────────
   final String _otpApiUrl = 'YOUR_ORACLE_SERVER_URL/send-otp';
@@ -24,27 +25,15 @@ class SupabaseConfig {
   // ─── WhatsApp ─────────────────────────────────────────────────────────────
 
   /// يفتح واتساب مباشرة مع رسالة جاهزة
-  ///
-  /// [phone] رقم الهاتف بالصيغة الدولية بدون + مثل: 249912345678
-  /// [message] الرسالة — اختياري، يوجد نص افتراضي
-  ///
-  /// مثال:
-  /// ```dart
-  /// await SupabaseConfig.connectToWhatsApp('249912345678');
-  /// ```
   static Future<bool> connectToWhatsApp(
     String phone, {
     String? message,
   }) async {
-    // تنظيف الرقم من أي رموز أو مسافات
     final cleanPhone = phone.replaceAll(RegExp(r'[^\d]'), '');
-
     final text = message ?? 'السلام عليكم، أنا مهتم بالرحلة. هل المقعد متاح؟';
     final encoded = Uri.encodeComponent(text);
 
-    // نجرب تطبيق واتساب أولاً
     final appUri = Uri.parse('whatsapp://send?phone=$cleanPhone&text=$encoded');
-    // fallback للمتصفح
     final webUri = Uri.parse('https://wa.me/$cleanPhone?text=$encoded');
 
     if (await canLaunchUrl(appUri)) {

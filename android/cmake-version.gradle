@@ -1,0 +1,18 @@
+// Force a CMake release that understands Android SDK repository XML schema v4 (fixes CXX5304).
+subprojects { subproject ->
+    subproject.afterEvaluate {
+        if (!subproject.plugins.hasPlugin("com.android.library") &&
+                !subproject.plugins.hasPlugin("com.android.application")) {
+            return
+        }
+        def androidExt = subproject.extensions.findByName("android")
+        if (androidExt == null) {
+            return
+        }
+        def cmake = androidExt.externalNativeBuild?.cmake
+        if (cmake == null || cmake.path == null) {
+            return
+        }
+        cmake.version("3.31.6")
+    }
+}

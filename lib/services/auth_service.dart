@@ -89,7 +89,9 @@ class AuthService {
       
       await NotificationService().updateToken();
 
-      return AuthResult.success(res.user!);
+      // Fetch role
+      final profile = await getCurrentUserProfile();
+      return AuthResult.success(res.user!, role: profile?.role);
     } on AuthException catch (e) {
       return AuthResult.failure(_mapAuthError(e.message));
     } catch (e) {
@@ -253,15 +255,17 @@ class AuthResult {
   final AuthResultStatus status;
   final User? user;
   final String? errorMessage;
+  final String? role;
 
   const AuthResult._({
     required this.status,
     this.user,
     this.errorMessage,
+    this.role,
   });
 
-  factory AuthResult.success(User? user) =>
-      AuthResult._(status: AuthResultStatus.success, user: user);
+  factory AuthResult.success(User? user, {String? role}) =>
+      AuthResult._(status: AuthResultStatus.success, user: user, role: role);
 
   factory AuthResult.needsConfirmation(User user) =>
       AuthResult._(status: AuthResultStatus.needsConfirmation, user: user);

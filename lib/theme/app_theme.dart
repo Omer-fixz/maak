@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   // Deep Teal - primary color signifying trust
@@ -14,14 +13,22 @@ class AppTheme {
     return ThemeData(
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundColor,
+      fontFamily: 'CustomAppFont',
       colorScheme: const ColorScheme.light(
         primary: primaryColor,
         secondary: accentColor,
         surface: backgroundColor,
       ),
-      textTheme: GoogleFonts.cairoTextTheme().apply(
-        bodyColor: textDark,
-        displayColor: textDark,
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        displayMedium: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        displaySmall: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        headlineLarge: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        headlineMedium: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        headlineSmall: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        titleLarge: TextStyle(fontFamily: 'CustomAppFont', color: textDark, fontWeight: FontWeight.bold),
+        bodyLarge: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
+        bodyMedium: TextStyle(fontFamily: 'CustomAppFont', color: textDark),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -32,6 +39,7 @@ class AppTheme {
           color: textDark,
           fontSize: 20,
           fontWeight: FontWeight.bold,
+          fontFamily: 'CustomAppFont',
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -45,6 +53,7 @@ class AppTheme {
           textStyle: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
+            fontFamily: 'CustomAppFont',
           ),
         ),
       ),

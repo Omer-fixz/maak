@@ -25,8 +25,21 @@ class TripService {
   }
 
   Future<void> createTrip(Map<String, dynamic> tripData) async {
+    // 1. Check Driver Balance
+    final userId = tripData['driver_id'] ?? _currentUserId;
+    final profile = await _supabase.from('profiles').select('balance').eq('id', userId).single();
+    final double balance = (profile['balance'] as num?)?.toDouble() ?? 0.0;
+
+    if (balance < 0) {
+      throw Exception('لا يمكنك إنشاء رحلة جديدة بسبب رصيد سالب. يرجى شحن محفظتك أولاً.');
+    }
+
     final data = Map<String, dynamic>.from(tripData);
     
+    // 2. Generate ULID for the trip (Offline-ready)
+    final String tripId = Ulid().toString();
+    data['id'] = tripId;
+
     // Ensure we use the exact column names requested
     if (data.containsKey('origin')) {
       data['start_location_name'] = data.remove('origin');
@@ -55,6 +68,40 @@ class TripService {
 
   Future<void> updateTripStatus(String tripId, String status) async {
     await _supabase.from('trips').update({'status': status}).eq('id', tripId);
+
+    if (status == 'completed') {
+      await _processCommission(tripId);
+    }
+  }
+
+  Future<void> _processCommission(String tripId) async {
+    try {
+      // 1. Get trip details
+      final trip = await _supabase.from('trips').select().eq('id', tripId).single();
+      final double totalAmount = (trip['price'] as num).toDouble();
+      final String driverId = trip['driver_id'];
+      final double commission = totalAmount * 0.15; // 15% Commission
+
+      // 2. Deduct from driver balance
+      // We assume the 'profiles' table has a 'balance' column
+      final profile = await _supabase.from('profiles').select('balance').eq('id', driverId).single();
+      final double currentBalance = (profile['balance'] as num?)?.toDouble() ?? 0.0;
+      final double newBalance = currentBalance - commission;
+
+      await _supabase.from('profiles').update({'balance': newBalance}).eq('id', driverId);
+
+      // 3. Add to ledger
+      await _supabase.from('full_ledger').insert({
+        'user_id': driverId,
+        'amount': commission,
+        'type': 'commission',
+        'trip_id': tripId,
+        'description': 'خصم عمولة رحلة بقيمة $totalAmount',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      print('Error processing commission: $e');
+    }
   }
 
   Future<void> bookTrip({

@@ -165,13 +165,13 @@ class _DevDrawer extends ConsumerWidget {
               ref: ref,
             ),
             const Divider(height: 32),
-            ListTile(
-              leading: const Icon(Icons.info_outline_rounded,
+            const ListTile(
+              leading: Icon(Icons.info_outline_rounded,
                   color: AppTheme.textLight),
-              title: const Text('هذا الـ Drawer للتطوير فقط',
+              title: Text('هذا الـ Drawer للتطوير فقط',
                   style: TextStyle(
                       fontSize: 12, color: AppTheme.textLight)),
-              subtitle: const Text(
+              subtitle: Text(
                   'اضبط kDevMode = false للإنتاج',
                   style: TextStyle(fontSize: 11)),
             ),

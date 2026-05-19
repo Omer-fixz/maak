@@ -27,8 +27,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Future<void> _loadStats() async {
     try {
       final trips   = await _supabase.from('trips').select('id');
-      final drivers = await _supabase.from('profiles').select('id').eq('role', 'driver');
-      final clients = await _supabase.from('profiles').select('id').eq('role', 'client');
+      final drivers = await _supabase.from('profiles').select('id').eq('user_role', 'driver');
+      final clients = await _supabase.from('profiles').select('id').eq('user_role', 'client');
       if (!mounted) return;
       setState(() {
         _totalTrips    = (trips   as List).length;
@@ -108,8 +108,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   _SettingsTile(
+                    icon: Icons.account_balance_wallet_rounded,
+                    title: 'طلبات شحن الرصيد المعلقة',
+                    onTap: () {
+                      Navigator.pushNamed(context, '/admin_topup_requests');
+                    },
+                  ),
+                  _SettingsTile(
                     icon: Icons.people_outline_rounded,
-                    title: 'إدارة المستخدمين والأرصدة',
+                    title: 'إدارة السائقين والمخالفات',
                     onTap: () {
                       Navigator.push(
                         context,

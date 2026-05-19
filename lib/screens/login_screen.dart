@@ -12,22 +12,37 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey   = GlobalKey<FormState>();
-  final _phoneCtrl = TextEditingController();
-  final _passCtrl  = TextEditingController();
+  final _identifierCtrl = TextEditingController();
+  final _passCtrl       = TextEditingController();
 
   bool _isLoading = false;
   bool _obscure   = true;
+  bool _isEmail   = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _identifierCtrl.addListener(() {
+      final text = _identifierCtrl.text.trim();
+      final isEmail = text.contains('@');
+      if (isEmail != _isEmail) {
+        setState(() => _isEmail = isEmail);
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _phoneCtrl.dispose();
+    _identifierCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
 
-  /// نحوّل رقم الهاتف لـ email وهمي: 0912345678 → 0912345678@maak.app
-  String _phoneToEmail(String phone) {
-    final clean = phone.trim().replaceAll(RegExp(r'\s+'), '');
+  /// يحدد ما إذا كان المدخل بريداً أم رقم هاتف ويجهزه لـ Supabase
+  String _getFinalIdentifier(String input) {
+    final trimmed = input.trim();
+    if (trimmed.contains('@')) return trimmed;
+    final clean = trimmed.replaceAll(RegExp(r'\s+'), '');
     return '$clean@maak.app';
   }
 
@@ -36,11 +51,31 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _phoneToEmail(_phoneCtrl.text),
+      final res = await Supabase.instance.client.auth.signInWithPassword(
+        email: _getFinalIdentifier(_identifierCtrl.text),
         password: _passCtrl.text,
       );
-      // _AuthGate في main.dart يتولى التوجيه تلقائياً عند signedIn
+
+      // Fetch role immediately to determine navigation
+      final userId = res.user?.id;
+      if (userId != null) {
+        final profile = await Supabase.instance.client
+            .from('profiles')
+            .select('user_role')
+            .eq('id', userId)
+            .single();
+        
+        final role = profile['user_role'] as String?;
+        if (!mounted) return;
+
+        if (role == 'admin') {
+          Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
+        } else if (role == 'driver') {
+          Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
+        } else {
+          Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
+        }
+      }
     } on AuthException catch (e) {
       if (!mounted) return;
       _showError(e.message);
@@ -96,22 +131,25 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'سجّل دخولك برقم هاتفك وكلمة المرور',
+                  'سجّل دخولك ببريدك الإلكتروني أو رقم الهاتف',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 15, color: AppTheme.textLight),
                 ),
                 const SizedBox(height: 40),
 
-                // رقم الهاتف
+                // المعرف (إيميل أو هاتف)
                 TextFormField(
-                  controller: _phoneCtrl,
-                  keyboardType: TextInputType.phone,
+                  controller: _identifierCtrl,
+                  keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  decoration: _dec('رقم الهاتف', Icons.phone_android_rounded,
-                      prefix: _prefix()),
+                  decoration: _dec(
+                    _isEmail ? 'البريد الإلكتروني' : 'رقم الهاتف',
+                    _isEmail ? Icons.email_outlined : Icons.phone_android_rounded,
+                    prefix: _isEmail ? null : _prefix(),
+                  ),
                   validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'أدخل رقم هاتفك';
-                    if (v.trim().length < 9) return 'رقم الهاتف قصير جداً';
+                    if (v == null || v.trim().isEmpty) return 'يرجى إدخال البيانات';
+                    if (!_isEmail && v.trim().length < 9) return 'رقم الهاتف قصير جداً';
                     return null;
                   },
                 ),

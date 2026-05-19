@@ -99,7 +99,7 @@ class _MaakMapState extends ConsumerState<MaakMap> {
             Expanded(child: Text('GPS غير مفعّل — فعّله من الإعدادات')),
           ]),
           backgroundColor: Colors.orange.shade700,
-          action: SnackBarAction(
+          action: const SnackBarAction(
             label: 'الإعدادات',
             textColor: Colors.white,
             onPressed: Geolocator.openLocationSettings,

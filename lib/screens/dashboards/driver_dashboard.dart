@@ -3,10 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maak/core/providers/auth_provider.dart';
 import 'package:maak/screens/chat_screen.dart';
 import 'package:maak/screens/trips/my_trips_screen.dart';
-import 'package:maak/screens/profile/edit_profile_screen.dart';
-import 'package:maak/screens/profile/payment_methods_screen.dart';
-import 'package:maak/screens/profile/wallet_screen.dart';
+import 'package:maak/screens/profile/profile_screen.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:maak/services/location_service.dart';
 
 class DriverDashboard extends ConsumerStatefulWidget {
   const DriverDashboard({super.key});
@@ -16,17 +15,59 @@ class DriverDashboard extends ConsumerStatefulWidget {
 }
 
 class _DriverDashboardState extends ConsumerState<DriverDashboard> {
-  int  _tab        = 0;
+  int _tab = 0;
+  bool _isOnline = false;
+  final _locationService = LocationService();
+
+  @override
+  void dispose() {
+    _locationService.stopTracking();
+    super.dispose();
+  }
+
+  void _toggleOnline(bool value) async {
+    setState(() => _isOnline = value);
+    if (_isOnline) {
+      await _locationService.startTrackingDriver();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('أنت الآن متصل وتستقبل الطلبات'), backgroundColor: Colors.green),
+        );
+      }
+    } else {
+      _locationService.stopTracking();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('أنت الآن غير متصل')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('لوحة تحكم الكابتن'),
+        actions: [
+          Row(
+            children: [
+              Text(_isOnline ? 'متصل' : 'غير متصل', style: TextStyle(fontSize: 12, color: _isOnline ? Colors.green : Colors.grey)),
+              Switch(
+                value: _isOnline,
+                onChanged: _toggleOnline,
+                activeThumbColor: Colors.green,
+              ),
+            ],
+          )
+        ],
+      ),
       body: IndexedStack(
         index: _tab,
         children: const [
           MyTripsScreen(isDriver: true),
           ChatScreen(),
-          _DriverProfileTab(),
+          ProfileScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -51,74 +92,4 @@ class _DriverDashboardState extends ConsumerState<DriverDashboard> {
   }
 }
 
-class _DriverProfileTab extends ConsumerWidget {
-  const _DriverProfileTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profileAsync = ref.watch(currentProfileProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('حسابي')),
-      body: profileAsync.when(
-        data: (p) => ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 48,
-                    backgroundColor: AppTheme.accentColor,
-                    child: Icon(Icons.person, size: 48, color: AppTheme.white),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(p?.fullName ?? 'سائق',
-                      style: const TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.bold)),
-                  Text(p?.phone ?? '',
-                      style: const TextStyle(color: AppTheme.textLight)),
-                  const SizedBox(height: 8),
-                  const Text('سائق معتمد',
-                      style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.primaryColor),
-                title: const Text('المحفظة والرصيد'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
-                },
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.edit_rounded, color: AppTheme.primaryColor),
-                title: const Text('تعديل الملف الشخصي'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen()));
-                },
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.payment_rounded, color: AppTheme.primaryColor),
-                title: const Text('طرق الدفع المتاحة'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsScreen(isDriver: true)));
-                },
-              ),
-            ),
-          ],
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => const Center(child: Text('خطأ')),
-      ),
-    );
-  }
-}
+// ── Profile Tab removed and replaced by ProfileScreen ──────────────────────────────────────────

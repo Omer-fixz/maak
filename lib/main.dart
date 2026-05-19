@@ -3,14 +3,22 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:maak/features/delivery/presentation/widgets/connectivity_banner.dart';
 import 'package:maak/services/notification_service.dart';
 import 'package:maak/core/constants.dart';
 import 'package:maak/theme/app_theme.dart';
 import 'package:maak/services/auth_service.dart';
+import 'package:maak/core/database/local_database.dart';
+import 'package:maak/features/delivery/data/repositories/sync_worker.dart';
+import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:maak/screens/profile/wallet_screen.dart';
 import 'package:maak/screens/login_screen.dart';
-import 'package:maak/screens/main_dashboard.dart';
-import 'package:maak/widgets/maak_map.dart' show initMapTileCache;
+import 'package:maak/screens/dashboards/admin_dashboard.dart';
+import 'package:maak/screens/dashboards/client_dashboard.dart';
+import 'package:maak/screens/dashboards/driver_dashboard.dart';
+import 'package:maak/screens/dashboards/admin/topup_requests_screen.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 🚧 DEV MODE — اضبط هذا المتغير
@@ -22,6 +30,9 @@ const bool kDevMode = false;
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Load environment variables for secure API key management
+  await dotenv.load(fileName: ".env");
+
   await Firebase.initializeApp();
 
   await Supabase.initialize(
@@ -29,11 +40,23 @@ void main() async {
     anonKey: AppConstants.supabaseAnonKey,
   );
 
+  // Initialize Local Database (Isar)
+  await LocalDatabase().initialize();
+
   // Initialize Notification Service
   await NotificationService().initialize();
 
-  // تهيئة cache الخرائط — يخزن الـ tiles محلياً للأداء
-  await initMapTileCache();
+  // Start SyncWorker
+  final container = ProviderContainer();
+  final syncWorker = SyncWorker(
+    container.read(deliveryRepositoryProvider),
+    container.read(tripRepositoryProvider),
+    container.read(bookingRepositoryProvider),
+    container.read(transactionRepositoryProvider),
+    container.read(chatRepositoryProvider),
+    Connectivity(),
+  );
+  syncWorker.start();
 
   debugPrint(kDevMode
       ? '🚧 DEV MODE: Auth bypassed — logged in as Omer Dev'
@@ -58,13 +81,23 @@ class MaakApp extends StatelessWidget {
       ],
       supportedLocales: const [Locale('ar', 'AE')],
       locale: const Locale('ar', 'AE'),
-      home: kDevMode
-          ? const MainDashboard() // 🚧 DEV: مباشرة للـ Dashboard
-          : const _AuthGate(),   // ✅ PROD: التدفق الطبيعي
+      home: Column(
+        children: [
+          const ConnectivityBanner(),
+          Expanded(
+            child: kDevMode
+                ? const ClientDashboard() // 🚧 DEV: مباشرة للـ Dashboard
+                : const _AuthGate(), // ✅ PROD: التدفق الطبيعي
+          ),
+        ],
+      ),
       routes: {
-        '/login':     (_) => const LoginScreen(),
-        '/dashboard': (_) => const MainDashboard(),
-        '/wallet':    (_) => const WalletScreen(),
+        '/login':           (_) => const LoginScreen(),
+        '/dashboard':       (_) => const ClientDashboard(),
+        '/wallet':          (_) => const WalletScreen(),
+        '/admin_dashboard': (_) => const AdminDashboard(),
+        '/driver_dashboard': (_) => const DriverDashboard(),
+        '/admin_topup_requests': (_) => const AdminTopupRequestsScreen(),
       },
     );
   }
@@ -85,22 +118,42 @@ class _AuthGateState extends State<_AuthGate> {
   @override
   void initState() {
     super.initState();
-    _authService.authStateChanges.listen((data) {
+    _authService.authStateChanges.listen((data) async {
       if (!mounted) return;
       final event = data.event;
-      if (event == AuthChangeEvent.signedIn ||
-          event == AuthChangeEvent.tokenRefreshed) {
-        Navigator.pushNamedAndRemoveUntil(
-            context, '/wallet', (_) => false);
+      
+      if (event == AuthChangeEvent.signedIn || event == AuthChangeEvent.tokenRefreshed) {
+        final profile = await _authService.getCurrentUserProfile();
+        if (!mounted) return;
+
+        if (profile?.role == 'admin') {
+          Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
+        } else if (profile?.role == 'driver') {
+          Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
+        } else {
+          Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
+        }
       } else if (event == AuthChangeEvent.signedOut) {
-        Navigator.pushNamedAndRemoveUntil(
-            context, '/login', (_) => false);
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return _authService.isLoggedIn ? const WalletScreen() : const LoginScreen();
+    if (!_authService.isLoggedIn) return const LoginScreen();
+    
+    return FutureBuilder(
+      future: _authService.getCurrentUserProfile(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        final profile = snapshot.data;
+        if (profile?.role == 'admin') return const AdminDashboard();
+        if (profile?.role == 'driver') return const DriverDashboard();
+        return const ClientDashboard();
+      },
+    );
   }
 }

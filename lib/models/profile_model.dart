@@ -1,23 +1,32 @@
+import 'package:isar_community/isar.dart';
+
+part 'profile_model.g.dart';
+
+@collection
 class ProfileModel {
-  final String id;
-  final String fullName;
-  final String userRole; // 'client' | 'driver' | 'admin'
-  final String? avatarUrl;
-  final String? phoneNumber;
-  final String? bio;
-  final String? fcmToken;
-  final bool isVerified;
-  final double? currentLat;
-  final double? currentLng;
-  final List<String> availablePaymentApps;
-  final DateTime? createdAt;
-  final DateTime? updatedAt;
-  final DateTime? lastSeen;
+  Id localId = Isar.autoIncrement;
+
+  @Index(unique: true, replace: true)
+  late String id;
+  
+  late String fullName;
+  late String userRole; // 'client' | 'driver' | 'admin'
+  String? avatarUrl;
+  String? phoneNumber;
+  String? bio;
+  String? fcmToken;
+  late bool isVerified;
+  double? currentLat;
+  double? currentLng;
+  late List<String> availablePaymentApps;
+  DateTime? createdAt;
+  DateTime? updatedAt;
+  DateTime? lastSeen;
 
   ProfileModel({
-    required this.id,
-    required this.fullName,
-    required this.userRole,
+    String? id,
+    this.fullName = '',
+    this.userRole = 'client',
     this.avatarUrl,
     this.phoneNumber,
     this.bio,
@@ -29,11 +38,11 @@ class ProfileModel {
     this.createdAt,
     this.updatedAt,
     this.lastSeen,
-  });
+  }) : id = id ?? '';
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
     return ProfileModel(
-      id: json['id'] as String,
+      id: json['id'] as String?,
       fullName: json['full_name'] as String? ?? '',
       userRole: json['user_role'] as String? ?? 'client',
       avatarUrl: json['avatar_url'] as String?,
@@ -45,17 +54,10 @@ class ProfileModel {
       currentLng: (json['current_lng'] as num?)?.toDouble(),
       availablePaymentApps: (json['available_payment_apps'] as List<dynamic>?)
               ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'] as String)
-          : null,
-      updatedAt: json['updated_at'] != null
-          ? DateTime.tryParse(json['updated_at'] as String)
-          : null,
-      lastSeen: json['last_seen'] != null
-          ? DateTime.tryParse(json['last_seen'] as String)
-          : null,
+              .toList() ?? [],
+      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'] as String) : null,
+      updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'] as String) : null,
+      lastSeen: json['last_seen'] != null ? DateTime.tryParse(json['last_seen'] as String) : null,
     );
   }
 

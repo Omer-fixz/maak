@@ -1,19 +1,25 @@
-/// ثوابت التطبيق المركزية
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+/// ثوابت التطبيق المركزية - معدلة لتقرأ من ملف .env
 class AppConstants {
   AppConstants._();
 
   // ─── Supabase ─────────────────────────────────────────────────────────────
-  static const String supabaseUrl = 'https://okbfpyfmdldbsmxjegdy.supabase.co';
-  static const String supabaseAnonKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rYmZweWZtZGxkYnNteGplZ2R5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2MTI5NzgsImV4cCI6MjA5MjE4ODk3OH0.mRXixQSz20WQrKbH31yucA55mRRnHEmNg6aZKjVMmsk';
+  static String get supabaseUrl => dotenv.get('SUPABASE_URL', fallback: '');
+  static String get supabaseAnonKey => dotenv.get('SUPABASE_ANON_KEY', fallback: '');
 
-  // ─── Deep Link (لتأكيد الإيميل) ──────────────────────────────────────────
-  // هذا الـ scheme يجب أن يتطابق مع ما ضبطته في Supabase Auth → URL Configuration
-  static const String redirectUrl = 'maak://auth/callback';
+  // ─── Deep Link ───────────────────────────────────────────────────────────
+  static String get redirectUrl => dotenv.get('REDIRECT_URL', fallback: 'maak://auth/callback');
 
   // ─── App Info ─────────────────────────────────────────────────────────────
   static const String appName = 'معك';
   static const String appVersion = '1.0.0';
+
+  // ─── Cloudinary ───────────────────────────────────────────────────────────
+  static String get cloudinaryCloudName => dotenv.get('CLOUDINARY_CLOUD_NAME', fallback: '');
+  static String get cloudinaryApiKey => dotenv.get('CLOUDINARY_API_KEY', fallback: '');
+  static String get cloudinaryApiSecret => dotenv.get('CLOUDINARY_API_SECRET', fallback: '');
+  static String get cloudinaryUploadPreset => dotenv.get('CLOUDINARY_UPLOAD_PRESET', fallback: 'user_assets_preset');
 
   // ─── Tables ───────────────────────────────────────────────────────────────
   static const String profilesTable = 'profiles';
@@ -22,4 +28,11 @@ class AppConstants {
 
   // ─── Dev Config ───────────────────────────────────────────────────────────
   static const String dummyUserId = '9f583f76-963d-425b-8f35-a13123896561';
+
+  // ─── Payment Config ────────────────────────────────────────────────────────
+  static const List<Map<String, dynamic>> kPaymentApps = [
+    {'id': 'syberpay', 'name': 'SyberPay', 'icon': 'assets/icons/syberpay.png'},
+    {'id': 'fawry', 'name': 'Fawry', 'icon': 'assets/icons/fawry.png'},
+    {'id': 'bok', 'name': 'Bank of Khartoum', 'icon': 'assets/icons/bok.png'},
+  ];
 }

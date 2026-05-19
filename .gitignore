@@ -46,3 +46,14 @@ app.*.map.json
 
 # Flutter generated
 .flutter-plugins
+
+# Sensitive files
+.env
+react-pwa/node_modules/
+react-pwa/dist/
+firebase/functions/node_modules/
+*.jks
+*.keystore
+/android/local.properties
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/flutter_export_environment.sh

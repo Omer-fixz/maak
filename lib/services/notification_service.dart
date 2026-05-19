@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -12,99 +12,59 @@ class NotificationService {
 
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
-  final _supabase = Supabase.instance.client;
 
-  bool _isInitialized = false;
+  // Channels
+  static const AndroidNotificationChannel driverChannel = AndroidNotificationChannel(
+    'trip_requests_channel',
+    'Trip Requests',
+    description: 'Priority notifications for new trip requests',
+    importance: Importance.max,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound('new_request_sound'),
+  );
+
+  static const AndroidNotificationChannel passengerChannel = AndroidNotificationChannel(
+    'passenger_channel',
+    'Passenger Updates',
+    description: 'Standard notifications for passengers',
+    importance: Importance.high,
+  );
 
   Future<void> initialize() async {
-    if (_isInitialized) return;
+    // Request permission
+    await _fcm.requestPermission(alert: true, badge: true, sound: true);
 
-    // 1. Request permissions
-    NotificationSettings settings = await _fcm.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      if (kDebugMode) {
-        print('User granted permission');
-      }
-      
-      // 2. Get and save token
-      await updateToken();
-
-      // 3. Setup Local Notifications for Foreground
-      await _initLocalNotifications();
-
-      // 4. Handle Foreground Messages
-      FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
-
-      // 5. Handle Background/Terminated Clicks
-      FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
-      
-      _isInitialized = true;
-    }
-  }
-
-  Future<void> updateToken() async {
-    String? token = await _fcm.getToken();
-    if (token != null) {
-      final user = _supabase.auth.currentUser;
-      if (user != null) {
-        try {
-          await _supabase
-              .from('profiles')
-              .update({'fcm_token': token})
-              .eq('id', user.id);
-          if (kDebugMode) print('FCM Token updated for user: ${user.id}');
-        } catch (e) {
-          if (kDebugMode) print('Error updating FCM token: $e');
-        }
-      }
-    }
-
-    // Listen to token refreshes
-    _fcm.onTokenRefresh.listen((newToken) async {
-      final user = _supabase.auth.currentUser;
-      if (user != null) {
-        try {
-          await _supabase
-              .from('profiles')
-              .update({'fcm_token': newToken})
-              .eq('id', user.id);
-        } catch (e) {
-          if (kDebugMode) print('Error updating refreshed FCM token: $e');
-        }
-      }
-    });
-  }
-
-  Future<void> _initLocalNotifications() async {
-    const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-    
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
+    // Initialize Local Notifications
+    const initializationSettings = InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: DarwinInitializationSettings(),
     );
 
     await _localNotifications.initialize(
       initializationSettings,
-      onDidReceiveNotificationResponse: (details) {
-        // Handle local notification click
-      },
+      onDidReceiveNotificationResponse: _onNotificationTapped,
     );
 
-    if (Platform.isAndroid) {
-      await _localNotifications
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(const AndroidNotificationChannel(
-            'high_importance_channel',
-            'High Importance Notifications',
-            description: 'This channel is used for important notifications.',
-            importance: Importance.max,
-          ));
+    // Create Channels
+    final platform = _localNotifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (platform != null) {
+      await platform.createNotificationChannel(driverChannel);
+      await platform.createNotificationChannel(passengerChannel);
+    }
+
+    // Listeners
+    FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    
+    // Save Token
+    await updateToken();
+  }
+
+  Future<void> updateToken() async {
+    final token = await _fcm.getToken();
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (token != null && userId != null) {
+      await Supabase.instance.client.from('profiles').update({'fcm_token': token}).eq('id', userId);
     }
   }
 
@@ -113,34 +73,52 @@ class NotificationService {
     AndroidNotification? android = message.notification?.android;
 
     if (notification != null && android != null) {
+      final type = message.data['type'];
+      final channel = type == 'new_trip' ? driverChannel : passengerChannel;
+
       _localNotifications.show(
         notification.hashCode,
         notification.title,
         notification.body,
-        const NotificationDetails(
+        NotificationDetails(
           android: AndroidNotificationDetails(
-            'high_importance_channel',
-            'High Importance Notifications',
-            channelDescription: 'This channel is used for important notifications.',
-            importance: Importance.max,
+            channel.id,
+            channel.name,
+            channelDescription: channel.description,
+            importance: channel.importance,
             priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
+            icon: android.smallIcon,
+            sound: channel.sound,
+            actions: type == 'new_trip' ? [
+              const AndroidNotificationAction('accept', 'Accept', showsUserInterface: true),
+              const AndroidNotificationAction('decline', 'Decline'),
+            ] : null,
           ),
-          iOS: DarwinNotificationDetails(),
         ),
-        payload: message.data['screen'],
+        payload: jsonEncode(message.data),
       );
     }
   }
 
-  void _handleMessageOpenedApp(RemoteMessage message) {
-    // Navigate based on message data
-    final screen = message.data['screen'];
-    if (screen != null) {
-      // Implement navigation logic here or via a stream
-      if (kDebugMode) {
-        print('Should navigate to: $screen');
+  static void _onNotificationTapped(NotificationResponse response) {
+    if (response.payload != null) {
+      final data = jsonDecode(response.payload!);
+      final tripId = data['trip_id'];
+      // Navigate to trip screen based on ID
+      debugPrint('Navigate to trip: $tripId');
+      
+      if (response.actionId == 'accept') {
+        _acceptTrip(tripId);
       }
     }
   }
+
+  static Future<void> _acceptTrip(String tripId) async {
+    // Call Supabase service or edge function to accept trip
+    debugPrint('Accepting trip: $tripId');
+  }
+}
+
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  debugPrint("Handling a background message: ${message.messageId}");
 }

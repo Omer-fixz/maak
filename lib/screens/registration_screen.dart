@@ -12,26 +12,41 @@ class RegistrationScreen extends StatefulWidget {
 class _RegistrationScreenState extends State<RegistrationScreen> {
   final _formKey    = GlobalKey<FormState>();
   final _nameCtrl   = TextEditingController();
-  final _phoneCtrl  = TextEditingController();
+  final _identifierCtrl = TextEditingController();
   final _passCtrl   = TextEditingController();
   final _confirmCtrl = TextEditingController();
 
   bool _isLoading  = false;
   bool _obscure    = true;
+  bool _isEmail    = false;
   String _role     = 'passenger';
+
+  @override
+  void initState() {
+    super.initState();
+    _identifierCtrl.addListener(() {
+      final text = _identifierCtrl.text.trim();
+      final isEmail = text.contains('@');
+      if (isEmail != _isEmail) {
+        setState(() => _isEmail = isEmail);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _phoneCtrl.dispose();
+    _identifierCtrl.dispose();
     _passCtrl.dispose();
     _confirmCtrl.dispose();
     super.dispose();
   }
 
-  /// رقم الهاتف → email وهمي لـ Supabase Auth
-  String _phoneToEmail(String phone) {
-    final clean = phone.trim().replaceAll(RegExp(r'\s+'), '');
+  /// تجهيز المعرف لـ Supabase
+  String _getFinalIdentifier(String input) {
+    final trimmed = input.trim();
+    if (trimmed.contains('@')) return trimmed;
+    final clean = trimmed.replaceAll(RegExp(r'\s+'), '');
     return '$clean@maak.app';
   }
 
@@ -39,12 +54,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
-    final email = _phoneToEmail(_phoneCtrl.text);
+    final finalEmail = _getFinalIdentifier(_identifierCtrl.text);
+    final phoneValue = _isEmail ? null : '+249${_identifierCtrl.text.trim()}';
 
     try {
-      // ① إنشاء الحساب — بدون email confirmation
+      // ① إنشاء الحساب
       final res = await Supabase.instance.client.auth.signUp(
-        email: email,
+        email: finalEmail,
         password: _passCtrl.text,
         data: {
           'full_name': _nameCtrl.text.trim(),
@@ -61,8 +77,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       await Supabase.instance.client.from('profiles').upsert({
         'id': res.user!.id,
         'full_name': _nameCtrl.text.trim(),
-        'phone': '+249${_phoneCtrl.text.trim()}',
-        'email': email,
+        'phone': phoneValue,
+        'email': _isEmail ? _identifierCtrl.text.trim() : finalEmail,
         'role': _role,
         'is_verified': false,
         'updated_at': DateTime.now().toIso8601String(),
@@ -133,15 +149,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ),
               const SizedBox(height: 16),
 
-              // رقم الهاتف
+              // المعرف (بريد أو هاتف)
               TextFormField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
+                controller: _identifierCtrl,
+                keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 decoration: _dec(
-                  'رقم الهاتف',
-                  Icons.phone_android_rounded,
-                  prefix: Container(
+                  _isEmail ? 'البريد الإلكتروني' : 'رقم الهاتف',
+                  _isEmail ? Icons.email_outlined : Icons.phone_android_rounded,
+                  prefix: _isEmail ? null : Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: const Text('+249',
                         style: TextStyle(
@@ -151,8 +167,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ),
                 ),
                 validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'أدخل رقم هاتفك';
-                  if (v.trim().length < 9) return 'رقم الهاتف قصير جداً';
+                  if (v == null || v.trim().isEmpty) return 'يرجى إدخال البيانات';
+                  if (!_isEmail && v.trim().length < 9) return 'رقم الهاتف قصير جداً';
+                  if (_isEmail && !v.contains('.')) return 'البريد الإلكتروني غير صحيح';
                   return null;
                 },
               ),

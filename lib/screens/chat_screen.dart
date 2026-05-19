@@ -1,114 +1,121 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:maak/core/providers/auth_provider.dart';
+import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
+import 'package:maak/models/message_model.dart';
 import 'package:maak/theme/app_theme.dart';
 
-class ChatScreen extends StatelessWidget {
+class ChatScreen extends ConsumerWidget {
   final bool isDriver;
   const ChatScreen({super.key, this.isDriver = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = ref.watch(currentProfileProvider).value;
+    if (currentUser == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final messagesStream = ref.watch(chatMessagesStreamProvider((currentUser.id, null, null)));
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('المحادثات'),
         elevation: 1,
         backgroundColor: AppTheme.white,
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: 5,
-        separatorBuilder: (context, index) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: Stack(
-              children: [
-                const CircleAvatar(
+      body: messagesStream.when(
+        data: (messages) {
+          // Group messages by other user to show a list of conversations
+          final conversations = <String, MessageModel>{};
+          for (var msg in messages) {
+            final otherId = msg.senderId == currentUser.id ? msg.receiverId : msg.senderId;
+            if (!conversations.containsKey(otherId)) {
+              conversations[otherId] = msg;
+            }
+          }
+
+          if (conversations.isEmpty) {
+            return const Center(child: Text('لا توجد محادثات بعد'));
+          }
+
+          final sortedConversations = conversations.values.toList();
+
+          return ListView.separated(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            itemCount: sortedConversations.length,
+            separatorBuilder: (context, index) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final lastMsg = sortedConversations[index];
+              final otherId = lastMsg.senderId == currentUser.id ? lastMsg.receiverId : lastMsg.senderId;
+
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: const CircleAvatar(
                   radius: 28,
                   backgroundColor: AppTheme.accentColor,
+                  child: Icon(Icons.person, color: AppTheme.white),
+                ),
+                title: Text(
+                  'مستخدم #$otherId', // In a real app, fetch name from profiles
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
                   child: Text(
-                    'أحمد',
-                    style: TextStyle(color: AppTheme.white, fontSize: 12),
+                    lastMsg.content,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppTheme.textDark),
                   ),
                 ),
-                // Verified Driver Badge
-                if (index % 2 == 0) // Just to show badge randomly
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.blue,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTheme.white, width: 2),
-                      ),
-                      child: const Icon(
-                        Icons.check,
-                        color: AppTheme.white,
-                        size: 12,
+                trailing: Text(
+                  '${lastMsg.createdAt.hour}:${lastMsg.createdAt.minute}',
+                  style: const TextStyle(color: AppTheme.textLight, fontSize: 12),
+                ),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => ChatDetailScreen(
+                        isDriver: isDriver,
+                        recipientName: 'مستخدم #$otherId',
+                        recipientId: otherId,
+                        bookingId: lastMsg.bookingId,
                       ),
                     ),
-                  ),
-              ],
-            ),
-            title: const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'أحمد محمد',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                Text(
-                  '10:30 ص',
-                  style: TextStyle(color: AppTheme.textLight, fontSize: 12),
-                ),
-              ],
-            ),
-            subtitle: const Padding(
-              padding: EdgeInsets.only(top: 4.0),
-              child: Text(
-                'أنا في طريقي إليك الآن..',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: AppTheme.textDark),
-              ),
-            ),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ChatDetailScreen(
-                    isDriver: isDriver,
-                    recipientName: 'أحمد محمد',
-                  ),
-                ),
+                  );
+                },
               );
             },
           );
         },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, st) => Center(child: Text('حدث خطأ: $e')),
       ),
     );
   }
 }
 
-// Sub-screen for actual chat inside the same file for simplicity
-class ChatDetailScreen extends StatefulWidget {
+class ChatDetailScreen extends ConsumerStatefulWidget {
   final bool isDriver;
   final String recipientName;
+  final String recipientId;
   final String? bookingId;
 
   const ChatDetailScreen({
     super.key,
     required this.isDriver,
     required this.recipientName,
+    required this.recipientId,
     this.bookingId,
   });
 
   @override
-  State<ChatDetailScreen> createState() => _ChatDetailScreenState();
+  ConsumerState<ChatDetailScreen> createState() => _ChatDetailScreenState();
 }
 
-class _ChatDetailScreenState extends State<ChatDetailScreen> {
+class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   final TextEditingController _messageController = TextEditingController();
 
   final List<String> driverQuickReplies = [
@@ -123,33 +130,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     'انتظرني من فضلك',
   ];
 
-  void _sendQuickReply(String message) async {
-    // Simulate sending or update Supabase if bookingId is provided
-    if (widget.bookingId != null) {
-      try {
-        await Supabase.instance.client
-            .from('bookings')
-            .update({'last_status_msg': message})
-            .eq('id', widget.bookingId!);
-      } catch (e) {
-        debugPrint('Error updating last_status_msg: $e');
-      }
-    }
+  void _sendMessage(String content) async {
+    final currentUser = ref.read(currentProfileProvider).value;
+    if (currentUser == null) return;
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تم الإرسال: $message'),
-          backgroundColor: AppTheme.primaryColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-    }
+    final message = MessageModel.createNew(
+      senderId: currentUser.id,
+      receiverId: widget.recipientId,
+      content: content,
+      bookingId: widget.bookingId,
+    );
+
+    await ref.read(chatRepositoryProvider).sendMessage(message);
   }
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = ref.watch(currentProfileProvider).value;
+    if (currentUser == null) return const Scaffold();
+
+    final messagesStream = ref.watch(chatMessagesStreamProvider((currentUser.id, widget.recipientId, widget.bookingId)));
     final quickReplies = widget.isDriver ? driverQuickReplies : passengerQuickReplies;
 
     return Scaffold(
@@ -159,30 +159,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         iconTheme: const IconThemeData(color: AppTheme.white),
         title: Row(
           children: [
-            Stack(
-              children: [
-                const CircleAvatar(
-                  radius: 20,
-                  backgroundColor: AppTheme.accentColor,
-                  child: Icon(Icons.person, color: AppTheme.white),
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.blue,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppTheme.primaryColor, width: 2),
-                    ),
-                    child: const Icon(
-                      Icons.check,
-                      color: AppTheme.white,
-                      size: 10,
-                    ),
-                  ),
-                ),
-              ],
+            const CircleAvatar(
+              radius: 20,
+              backgroundColor: AppTheme.accentColor,
+              child: Icon(Icons.person, color: AppTheme.white),
             ),
             const SizedBox(width: 12),
             Column(
@@ -199,20 +179,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: const [
-                ChatBubble(
-                  text: 'السلام عليكم، أنا في طريقي للموقع.',
-                  isMe: false,
-                  time: '10:30 ص',
-                ),
-                ChatBubble(
-                  text: 'وعليكم السلام، في انتظارك شكراً.',
-                  isMe: true,
-                  time: '10:31 ص',
-                ),
-              ],
+            child: messagesStream.when(
+              data: (messages) => ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.all(16),
+                itemCount: messages.length,
+                itemBuilder: (context, index) {
+                  final msg = messages[index];
+                  return ChatBubble(
+                    text: msg.content,
+                    isMe: msg.senderId == currentUser.id,
+                    time: '${msg.createdAt.hour}:${msg.createdAt.minute}',
+                  );
+                },
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, st) => Center(child: Text('Error: $e')),
             ),
           ),
           // Quick Replies
@@ -233,7 +215,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ),
                     backgroundColor: AppTheme.primaryColor,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    onPressed: () => _sendQuickReply(quickReplies[index]),
+                    onPressed: () => _sendMessage(quickReplies[index]),
                   ),
                 );
               },
@@ -284,7 +266,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     icon: const Icon(Icons.send, color: AppTheme.white),
                     onPressed: () {
                       if (_messageController.text.isNotEmpty) {
-                        _sendQuickReply(_messageController.text);
+                        _sendMessage(_messageController.text);
                         _messageController.clear();
                       }
                     },
@@ -314,12 +296,12 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft, // Assuming RTL
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isMe ? const Color(0xFFDCF8C6) : AppTheme.white, // WhatsApp green
+          color: isMe ? const Color(0xFFDCF8C6) : AppTheme.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -328,14 +310,14 @@ class ChatBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
+              color: Colors.black.withOpacity(0.05),
               blurRadius: 2,
               offset: const Offset(0, 1),
             ),
           ],
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Text(
               text,
