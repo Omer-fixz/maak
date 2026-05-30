@@ -1,4 +1,4 @@
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import 'package:maak/features/delivery/domain/entities/delivery_task.dart';
 
 class DeliveryLocalDataSource {

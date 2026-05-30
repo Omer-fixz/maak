@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/screens/chat_screen.dart';
-import 'package:maak/screens/trips/trips_screen.dart';
+import 'package:maak/screens/search/ride_search_screen.dart';
 import 'package:maak/screens/trips/my_trips_screen.dart';
 import 'package:maak/screens/profile/profile_screen.dart';
 import 'package:maak/theme/app_theme.dart';
@@ -24,7 +24,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
       body: IndexedStack(
         index: _tab,
         children: const [
-          TripsScreen(),
+          RideSearchScreen(),
           MyTripsScreen(isDriver: false),
           ChatScreen(),
           ProfileScreen(),

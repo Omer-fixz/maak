@@ -31,32 +31,56 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Load environment variables for secure API key management
-  await dotenv.load(fileName: ".env");
+  try {
+    await dotenv.load(fileName: ".env");
+  } catch (e) {
+    debugPrint('⚠️ Failed to load .env file: $e');
+  }
 
-  await Firebase.initializeApp();
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('⚠️ Firebase init failed: $e');
+  }
 
-  await Supabase.initialize(
-    url: AppConstants.supabaseUrl,
-    anonKey: AppConstants.supabaseAnonKey,
-  );
+  try {
+    await Supabase.initialize(
+      url: AppConstants.supabaseUrl,
+      anonKey: AppConstants.supabaseAnonKey,
+    );
+  } catch (e) {
+    debugPrint('⚠️ Supabase init failed: $e');
+  }
 
   // Initialize Local Database (Isar)
-  await LocalDatabase().initialize();
+  try {
+    await LocalDatabase().initialize();
+  } catch (e) {
+    debugPrint('⚠️ LocalDatabase init failed: $e');
+  }
 
   // Initialize Notification Service
-  await NotificationService().initialize();
+  try {
+    await NotificationService().initialize();
+  } catch (e) {
+    debugPrint('⚠️ NotificationService init failed: $e');
+  }
 
   // Start SyncWorker
-  final container = ProviderContainer();
-  final syncWorker = SyncWorker(
-    container.read(deliveryRepositoryProvider),
-    container.read(tripRepositoryProvider),
-    container.read(bookingRepositoryProvider),
-    container.read(transactionRepositoryProvider),
-    container.read(chatRepositoryProvider),
-    Connectivity(),
-  );
-  syncWorker.start();
+  try {
+    final container = ProviderContainer();
+    final syncWorker = SyncWorker(
+      container.read(deliveryRepositoryProvider),
+      container.read(tripRepositoryProvider),
+      container.read(bookingRepositoryProvider),
+      container.read(transactionRepositoryProvider),
+      container.read(chatRepositoryProvider),
+      Connectivity(),
+    );
+    syncWorker.start();
+  } catch (e) {
+    debugPrint('⚠️ SyncWorker init failed: $e');
+  }
 
   debugPrint(kDevMode
       ? '🚧 DEV MODE: Auth bypassed — logged in as Omer Dev'

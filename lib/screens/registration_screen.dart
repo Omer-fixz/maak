@@ -94,14 +94,36 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       }
     } on AuthException catch (e) {
       if (!mounted) return;
-      _showError(e.message);
+      // ترجمة رسائل Supabase الشائعة
+      String msg = e.message;
+      if (msg.contains('already registered') || msg.contains('already been registered')) {
+        msg = 'هذا الحساب مسجّل مسبقاً. جرّب تسجيل الدخول';
+      } else if (msg.contains('invalid') && msg.contains('email')) {
+        msg = 'البريد الإلكتروني غير صحيح';
+      } else if (msg.contains('weak password') || msg.contains('too short')) {
+        msg = 'كلمة المرور ضعيفة جداً';
+      }
+      _showError(msg);
     } on PostgrestException catch (e) {
       if (!mounted) return;
       debugPrint('[Register] DB error: ${e.code} — ${e.message}');
-      _showError('خطأ في قاعدة البيانات: ${e.message}');
+      _showError('خطأ في حفظ البيانات. حاول مرة أخرى');
     } catch (e) {
       if (!mounted) return;
-      _showError(e.toString());
+      final errorStr = e.toString().toLowerCase();
+      if (errorStr.contains('socketexception') ||
+          errorStr.contains('host lookup') ||
+          errorStr.contains('connection refused') ||
+          errorStr.contains('network is unreachable')) {
+        _showError('لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى');
+      } else if (errorStr.contains('timeout') || errorStr.contains('timed out')) {
+        _showError('انتهت مهلة الاتصال. حاول مرة أخرى');
+      } else if (errorStr.contains('certificate') || errorStr.contains('handshake')) {
+        _showError('خطأ في الاتصال الآمن. تحقق من إعدادات الشبكة');
+      } else {
+        debugPrint('[Register] Unexpected error: $e');
+        _showError('حدث خطأ غير متوقع. حاول مرة أخرى');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

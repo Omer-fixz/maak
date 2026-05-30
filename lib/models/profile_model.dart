@@ -7,38 +7,38 @@ class ProfileModel {
   Id localId = Isar.autoIncrement;
 
   @Index(unique: true, replace: true)
-  late String id;
+  String? id;
   
-  late String fullName;
-  late String userRole; // 'client' | 'driver' | 'admin'
+  String? fullName;
+  String? userRole; // 'client' | 'driver' | 'admin'
   String? avatarUrl;
   String? phoneNumber;
   String? bio;
   String? fcmToken;
-  late bool isVerified;
+  bool? isVerified;
   double? currentLat;
   double? currentLng;
-  late List<String> availablePaymentApps;
+  List<String>? availablePaymentApps;
   DateTime? createdAt;
   DateTime? updatedAt;
   DateTime? lastSeen;
 
   ProfileModel({
-    String? id,
-    this.fullName = '',
-    this.userRole = 'client',
+    this.id,
+    this.fullName,
+    this.userRole,
     this.avatarUrl,
     this.phoneNumber,
     this.bio,
     this.fcmToken,
-    this.isVerified = false,
+    this.isVerified,
     this.currentLat,
     this.currentLng,
-    this.availablePaymentApps = const [],
+    this.availablePaymentApps,
     this.createdAt,
     this.updatedAt,
     this.lastSeen,
-  }) : id = id ?? '';
+  });
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
     return ProfileModel(

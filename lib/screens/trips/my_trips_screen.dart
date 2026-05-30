@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maak/models/trip_model.dart';
 import 'package:maak/models/booking_model.dart';
 import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
-import 'package:maak/theme/app_theme.dart';
 
 class MyTripsScreen extends ConsumerWidget {
   final bool isDriver;

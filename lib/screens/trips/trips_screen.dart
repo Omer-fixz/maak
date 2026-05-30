@@ -6,7 +6,6 @@ import 'package:maak/theme/app_theme.dart';
 import 'package:maak/models/trip_model.dart';
 import 'package:maak/models/trip_rating_model.dart';
 import 'package:maak/screens/map/route_preview_screen.dart';
-import 'package:maak/widgets/rating_stars.dart';
 import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
 
 class TripsScreen extends ConsumerStatefulWidget {
@@ -21,11 +20,11 @@ enum TripSortOption { smart, rating, distance, price }
 class _TripsScreenState extends ConsumerState<TripsScreen> {
   final _searchController = TextEditingController();
   Position? _currentPosition;
-  TripSortOption _currentSort = TripSortOption.smart;
+  final TripSortOption _currentSort = TripSortOption.smart;
 
   String _selectedVehicleType = 'الكل';
-  int _minSeats = 1;
-  RangeValues _priceRange = const RangeValues(0, 10000);
+  final int _minSeats = 1;
+  final RangeValues _priceRange = const RangeValues(0, 10000);
 
   @override
   void initState() {

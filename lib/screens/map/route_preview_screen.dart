@@ -224,7 +224,7 @@ class _RoutePreviewScreenState extends State<RoutePreviewScreen> {
                             );
                           }).toList(),
                         ),
-                        if (_driverProfile?.availablePaymentApps.where((a) => a != 'cash').isEmpty ?? true)
+                        if (_driverProfile?.availablePaymentApps?.where((a) => a != 'cash').isEmpty ?? true)
                           const Padding(
                             padding: EdgeInsets.all(16.0),
                             child: Text('السائق لا يقبل تطبيقات رقمية حالياً', style: TextStyle(color: Colors.red)),

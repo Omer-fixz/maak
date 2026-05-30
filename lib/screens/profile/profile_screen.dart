@@ -96,6 +96,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('تم التحويل إلى وضع ${newRole == 'driver' ? 'السائق' : 'الراكب'}')),
         );
+
+        // إعادة توجيه للداشبورد الصحيح فوراً
+        final route = newRole == 'driver' ? '/driver_dashboard' : '/dashboard';
+        Navigator.pushNamedAndRemoveUntil(context, route, (_) => false);
       }
     } catch (e) {
       if (mounted) {
@@ -212,7 +216,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             trailing: Switch(
               value: isDriver,
               onChanged: (_) => _switchRole(profile),
-              activeThumbColor: AppTheme.primaryColor,
+              thumbColor: WidgetStatePropertyAll(AppTheme.primaryColor),
             ),
           ),
           _buildSettingsTile(

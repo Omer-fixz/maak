@@ -16,7 +16,7 @@ class WalletScreen extends ConsumerStatefulWidget {
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
   final _imageService = ImageService();
-  bool _isUploading = false;
+  final bool _isUploading = false;
 
   // Hardcoded for testing, should come from authProvider
   final String _userId = '9f583f76-963d-425b-8f35-a13123896561';

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:maak/core/providers/auth_provider.dart';
 import 'package:maak/screens/chat_screen.dart';
 import 'package:maak/screens/trips/my_trips_screen.dart';
 import 'package:maak/screens/profile/profile_screen.dart';
-import 'package:maak/theme/app_theme.dart';
 import 'package:maak/services/location_service.dart';
 
 class DriverDashboard extends ConsumerStatefulWidget {
@@ -56,7 +54,7 @@ class _DriverDashboardState extends ConsumerState<DriverDashboard> {
               Switch(
                 value: _isOnline,
                 onChanged: _toggleOnline,
-                activeThumbColor: Colors.green,
+                thumbColor: WidgetStatePropertyAll(Colors.green),
               ),
             ],
           )

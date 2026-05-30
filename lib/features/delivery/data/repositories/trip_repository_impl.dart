@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import 'package:maak/features/delivery/domain/repositories/trip_repository.dart';
 import 'package:maak/models/trip_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
