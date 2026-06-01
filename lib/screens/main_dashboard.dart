@@ -37,7 +37,7 @@ class _MainDashboardState extends ConsumerState<MainDashboard> {
         body: Center(child: Text('خطأ: $e')),
       ),
       data: (profile) {
-        final role = profile?.role ?? 'client';
+        final role = profile?.userRole ?? 'passenger';
         return _RoleShell(role: role, profile: profile);
       },
     );
@@ -141,8 +141,8 @@ class _DevDrawer extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             _RoleTile(
-              role: 'client',
-              label: 'عميل (Client)',
+              role: 'passenger',
+              label: 'راكب (Passenger)',
               icon: Icons.person_rounded,
               color: Colors.orange,
               current: currentRole,

@@ -16,15 +16,12 @@ class AuthService {
 
   // ─── Sign Up ──────────────────────────────────────────────────────────────
 
-  /// تسجيل حساب جديد بالإيميل وكلمة المرور
-  /// بعد التسجيل يُرسل Supabase إيميل تأكيد تلقائياً
-  /// عند الضغط على الرابط يُعاد توجيه المستخدم عبر [AppConstants.redirectUrl]
   Future<AuthResult> signUpWithEmail({
     required String email,
     required String password,
     String? fullName,
     String? phone,
-    String role = 'passenger',
+    String userRole = 'passenger',
   }) async {
     try {
       final res = await _supabase.auth.signUp(
@@ -33,23 +30,20 @@ class AuthService {
         emailRedirectTo: AppConstants.redirectUrl,
         data: {
           'full_name': fullName ?? '',
-          'role': role,
+          'user_role': userRole,
         },
       );
 
       if (res.user == null) return AuthResult.failure('فشل إنشاء الحساب');
 
-      // نُنشئ الـ profile فوراً حتى لو الإيميل لم يُؤكد بعد
       await _upsertProfile(
         userId: res.user!.id,
         email: email,
         fullName: fullName,
         phone: phone,
-        userRole: role,
+        userRole: userRole,
       );
 
-      // إذا كان الـ session موجود مباشرة (email confirmation disabled)
-      // نرجع success مع user، وإلا نرجع needsConfirmation
       if (res.session != null) {
         await NotificationService().updateToken();
         return AuthResult.success(res.user!);
@@ -64,21 +58,6 @@ class AuthService {
 
   // ─── Sign In ──────────────────────────────────────────────────────────────
 
-  /// تسجيل دخول أو إنشاء حساب بعد التحقق من OTP الخارجي (واتساب/أوراكل)
-  Future<UserModel?> signInWithPhone(String phone) async {
-    try {
-      final response = await _supabase
-          .from(AppConstants.profilesTable)
-          .upsert({'phone': phone}, onConflict: 'phone')
-          .select()
-          .single();
-      return UserModel.fromJson(response);
-    } catch (e) {
-      debugPrint('[AuthService] signInWithPhone error: $e');
-      return null;
-    }
-  }
-
   Future<AuthResult> signInWithEmail(String email, String password) async {
     try {
       final res = await _supabase.auth.signInWithPassword(
@@ -89,9 +68,8 @@ class AuthService {
       
       await NotificationService().updateToken();
 
-      // Fetch role
       final profile = await getCurrentUserProfile();
-      return AuthResult.success(res.user!, role: profile?.role);
+      return AuthResult.success(res.user!, role: profile?.userRole);
     } on AuthException catch (e) {
       return AuthResult.failure(_mapAuthError(e.message));
     } catch (e) {
@@ -115,7 +93,7 @@ class AuthService {
     }
   }
 
-  // ─── Phone OTP ────────────────────────────────────────────────────────────
+  // ─── Phone OTP (True Supabase Phone Auth) ──────────────────────────────────
 
   Future<AuthResult> sendPhoneOtp(String phone) async {
     try {
@@ -136,7 +114,11 @@ class AuthService {
         type: OtpType.sms,
       );
       if (res.user == null) return AuthResult.failure('رمز غير صحيح');
-      await _upsertProfile(userId: res.user!.id, phone: phone);
+      
+      // Upsert profile if they are new, default role 'passenger'
+      await _upsertProfile(userId: res.user!.id, phone: phone, userRole: 'passenger');
+      await NotificationService().updateToken();
+
       return AuthResult.success(res.user!);
     } on AuthException catch (e) {
       return AuthResult.failure(_mapAuthError(e.message));
@@ -171,18 +153,33 @@ class AuthService {
     String userRole = 'passenger',
   }) async {
     try {
-      await _supabase.from(AppConstants.profilesTable).upsert(
-        {
+      // Use raw upsert to ensure we don't overwrite if it exists and we only have partial data
+      // So first we check if exists
+      final existing = await _supabase.from(AppConstants.profilesTable).select('id, user_role').eq('id', userId).maybeSingle();
+      
+      if (existing == null) {
+        // Insert new
+        await _supabase.from(AppConstants.profilesTable).insert({
           'id': userId,
           'email': email,
-          'full_name': fullName,
+          'full_name': fullName ?? '',
           'phone': phone,
           'user_role': userRole,
           'is_verified': false,
+          'created_at': DateTime.now().toIso8601String(),
           'updated_at': DateTime.now().toIso8601String(),
-        },
-        onConflict: 'id',
-      );
+        });
+      } else {
+        // Update if fields are provided
+        final updates = <String, dynamic>{
+          'updated_at': DateTime.now().toIso8601String(),
+        };
+        if (email != null) updates['email'] = email;
+        if (phone != null) updates['phone'] = phone;
+        if (fullName != null) updates['full_name'] = fullName;
+        
+        await _supabase.from(AppConstants.profilesTable).update(updates).eq('id', userId);
+      }
     } catch (e) {
       debugPrint('[AuthService] _upsertProfile error: $e');
     }

@@ -12,7 +12,7 @@ class AppConstants {
   static String get redirectUrl => dotenv.get('REDIRECT_URL', fallback: 'maak://auth/callback');
 
   // ─── App Info ─────────────────────────────────────────────────────────────
-  static const String appName = 'معك';
+  static const String appName = 'ماشي!';
   static const String appVersion = '1.0.0';
 
   // ─── Cloudinary ───────────────────────────────────────────────────────────

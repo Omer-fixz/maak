@@ -44,7 +44,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('لوحة الإدارة'),
         actions: [
@@ -53,6 +53,39 @@ class _AdminDashboardState extends State<AdminDashboard> {
             onPressed: () {
               setState(() => _loading = true);
               _loadStats();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout_rounded, color: Colors.red),
+            tooltip: 'تسجيل خروج',
+            onPressed: () async {
+              // Show confirmation dialog before logging out
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  title: const Text('تسجيل خروج', style: TextStyle(fontWeight: FontWeight.bold)),
+                  content: const Text('هل أنت متأكد أنك تريد تسجيل الخروج من لوحة الإدارة؟'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text('إلغاء', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('خروج', style: TextStyle(color: Colors.white)),
+                    ),
+                  ],
+                ),
+              );
+
+              if (confirm == true) {
+                await _supabase.auth.signOut();
+                if (mounted) {
+                  Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+                }
+              }
             },
           ),
         ],
@@ -75,7 +108,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           label: 'إجمالي الرحلات',
                           value: '$_totalTrips',
                           icon: Icons.directions_car_rounded,
-                          color: AppTheme.primaryColor),
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 12),
                       _StatCard(
                           label: 'السائقون',
@@ -165,7 +198,7 @@ class _StatCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
@@ -194,8 +227,8 @@ class _StatCard extends StatelessWidget {
                     color: color)),
             const SizedBox(height: 4),
             Text(label,
-                style: const TextStyle(
-                    fontSize: 12, color: AppTheme.textLight)),
+                style: TextStyle(
+                    fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -218,10 +251,10 @@ class _SettingsTile extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         leading:
-            Icon(icon, color: AppTheme.primaryColor),
+            Icon(icon, color: Theme.of(context).colorScheme.primary),
         title: Text(title),
-        trailing: const Icon(Icons.chevron_right_rounded,
-            color: AppTheme.textLight),
+        trailing: Icon(Icons.chevron_right_rounded,
+            color: Theme.of(context).colorScheme.onSurfaceVariant),
         onTap: onTap,
       ),
     );

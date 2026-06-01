@@ -13,6 +13,7 @@ import 'package:maak/core/database/local_database.dart';
 import 'package:maak/features/delivery/data/repositories/sync_worker.dart';
 import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:maak/core/providers/theme_provider.dart';
 import 'package:maak/screens/profile/wallet_screen.dart';
 import 'package:maak/screens/login_screen.dart';
 import 'package:maak/screens/dashboards/admin_dashboard.dart';
@@ -89,15 +90,19 @@ void main() async {
   runApp(const ProviderScope(child: MaakApp()));
 }
 
-class MaakApp extends StatelessWidget {
+class MaakApp extends ConsumerWidget {
   const MaakApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeProvider);
+    
     return MaterialApp(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: kDevMode, // banner يذكّرك إن DEV MODE شغّال
+      themeMode: themeMode,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -150,9 +155,9 @@ class _AuthGateState extends State<_AuthGate> {
         final profile = await _authService.getCurrentUserProfile();
         if (!mounted) return;
 
-        if (profile?.role == 'admin') {
+        if (profile?.userRole == 'admin') {
           Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
-        } else if (profile?.role == 'driver') {
+        } else if (profile?.userRole == 'driver') {
           Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
         } else {
           Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
@@ -174,8 +179,11 @@ class _AuthGateState extends State<_AuthGate> {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         final profile = snapshot.data;
-        if (profile?.role == 'admin') return const AdminDashboard();
-        if (profile?.role == 'driver') return const DriverDashboard();
+        if (profile?.userRole == 'admin') {
+          return const AdminDashboard();
+        } else if (profile?.userRole == 'driver') {
+          return const DriverDashboard();
+        }
         return const ClientDashboard();
       },
     );

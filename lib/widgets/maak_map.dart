@@ -78,11 +78,11 @@ class _MaakMapState extends ConsumerState<MaakMap> {
     if (profile == null || !mounted) return;
     setState(() {
       _userId    = profile.id;
-      _userRole  = profile.role;
-      _userLabel = profile.mapLabel;
+      _userRole  = profile.userRole;
+      _userLabel = profile.fullName ?? 'User';
     });
     await _initLocation();
-    if (_userRole == 'client') _subscribeToDrivers();
+    if (_userRole == 'passenger') _subscribeToDrivers();
   }
 
   // ─── Location ──────────────────────────────────────────────────────────────

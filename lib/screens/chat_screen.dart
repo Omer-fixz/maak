@@ -22,7 +22,7 @@ class ChatScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('المحادثات'),
         elevation: 1,
-        backgroundColor: AppTheme.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
       ),
       body: messagesStream.when(
         data: (messages) {
@@ -51,10 +51,10 @@ class ChatScreen extends ConsumerWidget {
 
               return ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: const CircleAvatar(
+                leading: CircleAvatar(
                   radius: 28,
-                  backgroundColor: AppTheme.accentColor,
-                  child: Icon(Icons.person, color: AppTheme.white),
+                  backgroundColor: Theme.of(context).colorScheme.tertiary,
+                  child: Icon(Icons.person, color: Theme.of(context).colorScheme.onTertiary),
                 ),
                 title: Text(
                   'مستخدم #$otherId', // In a real app, fetch name from profiles
@@ -66,12 +66,12 @@ class ChatScreen extends ConsumerWidget {
                     lastMsg.content,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppTheme.textDark),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                   ),
                 ),
                 trailing: Text(
                   '${lastMsg.createdAt.hour}:${lastMsg.createdAt.minute}',
-                  style: const TextStyle(color: AppTheme.textLight, fontSize: 12),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                 ),
                 onTap: () {
                   Navigator.push(
@@ -153,24 +153,24 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final quickReplies = widget.isDriver ? driverQuickReplies : passengerQuickReplies;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AppTheme.primaryColor,
-        iconTheme: const IconThemeData(color: AppTheme.white),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
         title: Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 20,
-              backgroundColor: AppTheme.accentColor,
-              child: Icon(Icons.person, color: AppTheme.white),
+              backgroundColor: Theme.of(context).colorScheme.tertiary,
+              child: Icon(Icons.person, color: Theme.of(context).colorScheme.onTertiary),
             ),
             const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.recipientName, style: const TextStyle(color: AppTheme.white, fontSize: 16)),
+                Text(widget.recipientName, style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 16)),
                 Text(widget.isDriver ? 'راكب' : 'سائق معتمد',
-                    style: const TextStyle(color: AppTheme.accentColor, fontSize: 12)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onPrimaryContainer, fontSize: 12)),
               ],
             ),
           ],
@@ -211,9 +211,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                   child: ActionChip(
                     label: Text(
                       quickReplies[index],
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12),
                     ),
-                    backgroundColor: AppTheme.primaryColor,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     onPressed: () => _sendMessage(quickReplies[index]),
                   ),
@@ -230,11 +230,11 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppTheme.white,
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Theme.of(context).shadowColor.withValues(alpha: 0.05),
                           blurRadius: 5,
                           offset: const Offset(0, 2),
                         ),
@@ -243,7 +243,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     child: Row(
                       children: [
                         const SizedBox(width: 12),
-                        const Icon(Icons.emoji_emotions_outlined, color: Colors.grey),
+                        Icon(Icons.emoji_emotions_outlined, color: Theme.of(context).hintColor),
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
@@ -261,9 +261,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 const SizedBox(width: 8),
                 CircleAvatar(
                   radius: 24,
-                  backgroundColor: AppTheme.primaryColor,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   child: IconButton(
-                    icon: const Icon(Icons.send, color: AppTheme.white),
+                    icon: Icon(Icons.send, color: Theme.of(context).colorScheme.onPrimary),
                     onPressed: () {
                       if (_messageController.text.isNotEmpty) {
                         _sendMessage(_messageController.text);
@@ -301,7 +301,7 @@ class ChatBubble extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isMe ? const Color(0xFFDCF8C6) : AppTheme.white,
+          color: isMe ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -310,7 +310,7 @@ class ChatBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Theme.of(context).shadowColor.withValues(alpha: 0.05),
               blurRadius: 2,
               offset: const Offset(0, 1),
             ),
@@ -321,12 +321,12 @@ class ChatBubble extends StatelessWidget {
           children: [
             Text(
               text,
-              style: const TextStyle(fontSize: 16, color: AppTheme.textDark),
+              style: TextStyle(fontSize: 16, color: isMe ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onSurface),
             ),
             const SizedBox(height: 4),
             Text(
               time,
-              style: const TextStyle(fontSize: 10, color: Colors.grey),
+              style: TextStyle(fontSize: 10, color: Theme.of(context).hintColor),
             ),
           ],
         ),

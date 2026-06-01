@@ -18,6 +18,8 @@ class LocalDatabase {
         BookingModelSchema,
         TripModelSchema,
         MessageModelSchema,
+        // VehicleModel, ReviewModel, NotificationModel are plain classes
+        // They will be added to Isar once isar_community_generator is enabled
       ],
       directory: dir.path,
     );

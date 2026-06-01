@@ -42,7 +42,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       password: _passCtrl.text,
       fullName: _nameCtrl.text.trim(),
       phone: '+249${_phoneCtrl.text.trim()}',
-      role: _role,
+      userRole: _role,
     );
 
     if (!mounted) return;

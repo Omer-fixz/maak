@@ -4,13 +4,14 @@ class UserModel {
   final String? phone;
   final String? fullName;
   final String? avatarUrl;
-  final String role; // 'client' | 'driver' | 'admin'
+  final String userRole; // 'passenger' | 'driver' | 'admin'
   final bool isVerified;
   final double? currentLat;
   final double? currentLng;
   final DateTime? createdAt;
   final DateTime? updatedAt;
-  // السائق فقط — قائمة وسائل الدفع المتاحة
+  
+  // Driver specific (will be null for passengers, or fetched joined)
   final List<String> availablePaymentApps;
 
   const UserModel({
@@ -19,7 +20,7 @@ class UserModel {
     this.phone,
     this.fullName,
     this.avatarUrl,
-    this.role = 'client',
+    this.userRole = 'passenger',
     this.isVerified = false,
     this.currentLat,
     this.currentLng,
@@ -30,10 +31,10 @@ class UserModel {
 
   String get mapLabel {
     final name = fullName?.split(' ').first ?? 'مستخدم';
-    final type = switch (role) {
+    final type = switch (userRole) {
       'driver' => 'سائق',
       'admin'  => 'مدير',
-      _        => 'عميل',
+      _        => 'راكب',
     };
     return '$name - $type';
   }
@@ -44,7 +45,7 @@ class UserModel {
         phone: json['phone'] as String?,
         fullName: json['full_name'] as String?,
         avatarUrl: json['avatar_url'] as String?,
-        role: json['user_role'] as String? ?? json['role'] as String? ?? 'client',
+        userRole: json['user_role'] as String? ?? 'passenger',
         isVerified: json['is_verified'] as bool? ?? false,
         currentLat: (json['current_lat'] as num?)?.toDouble(),
         currentLng: (json['current_lng'] as num?)?.toDouble(),
@@ -67,7 +68,7 @@ class UserModel {
         'phone': phone,
         'full_name': fullName,
         'avatar_url': avatarUrl,
-        'role': role,
+        'user_role': userRole,
         'is_verified': isVerified,
         'current_lat': currentLat,
         'current_lng': currentLng,
@@ -77,8 +78,10 @@ class UserModel {
       };
 
   UserModel copyWith({
+    String? email,
+    String? phone,
     String? fullName,
-    String? role,
+    String? userRole,
     double? currentLat,
     double? currentLng,
     List<String>? availablePaymentApps,
@@ -86,11 +89,11 @@ class UserModel {
   }) =>
       UserModel(
         id: id,
-        email: email,
-        phone: phone,
+        email: email ?? this.email,
+        phone: phone ?? this.phone,
         fullName: fullName ?? this.fullName,
         avatarUrl: avatarUrl,
-        role: role ?? this.role,
+        userRole: userRole ?? this.userRole,
         isVerified: isVerified,
         currentLat: currentLat ?? this.currentLat,
         currentLng: currentLng ?? this.currentLng,

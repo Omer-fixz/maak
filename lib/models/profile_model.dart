@@ -10,9 +10,10 @@ class ProfileModel {
   String? id;
   
   String? fullName;
-  String? userRole; // 'client' | 'driver' | 'admin'
-  String? avatarUrl;
+  String? email;
   String? phoneNumber;
+  String? userRole; // 'passenger' | 'driver' | 'admin'
+  String? avatarUrl;
   String? bio;
   String? fcmToken;
   bool? isVerified;
@@ -26,9 +27,10 @@ class ProfileModel {
   ProfileModel({
     this.id,
     this.fullName,
+    this.email,
+    this.phoneNumber,
     this.userRole,
     this.avatarUrl,
-    this.phoneNumber,
     this.bio,
     this.fcmToken,
     this.isVerified,
@@ -44,9 +46,10 @@ class ProfileModel {
     return ProfileModel(
       id: json['id'] as String?,
       fullName: json['full_name'] as String? ?? '',
-      userRole: json['user_role'] as String? ?? 'client',
+      email: json['email'] as String?,
+      phoneNumber: json['phone'] as String?,
+      userRole: json['user_role'] as String? ?? 'passenger',
       avatarUrl: json['avatar_url'] as String?,
-      phoneNumber: json['phone_number'] as String?,
       bio: json['bio'] as String?,
       fcmToken: json['fcm_token'] as String?,
       isVerified: json['is_verified'] as bool? ?? false,
@@ -65,9 +68,10 @@ class ProfileModel {
     return {
       'id': id,
       'full_name': fullName,
+      'email': email,
+      'phone': phoneNumber,
       'user_role': userRole,
       'avatar_url': avatarUrl,
-      'phone_number': phoneNumber,
       'bio': bio,
       'fcm_token': fcmToken,
       'is_verified': isVerified,
@@ -82,9 +86,10 @@ class ProfileModel {
 
   ProfileModel copyWith({
     String? fullName,
+    String? email,
+    String? phoneNumber,
     String? userRole,
     String? avatarUrl,
-    String? phoneNumber,
     String? bio,
     String? fcmToken,
     bool? isVerified,
@@ -97,9 +102,10 @@ class ProfileModel {
     return ProfileModel(
       id: id,
       fullName: fullName ?? this.fullName,
+      email: email ?? this.email,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
       userRole: userRole ?? this.userRole,
       avatarUrl: avatarUrl ?? this.avatarUrl,
-      phoneNumber: phoneNumber ?? this.phoneNumber,
       bio: bio ?? this.bio,
       fcmToken: fcmToken ?? this.fcmToken,
       isVerified: isVerified ?? this.isVerified,

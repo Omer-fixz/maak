@@ -18,9 +18,11 @@ class TripRepositoryImpl implements TripRepository {
 
   @override
   Future<List<TripModel>> getTrips({String? searchQuery, String? driverId}) async {
-    // 1. Get from local first
+    // Sync from remote first, then return local
+    await _syncFromRemote();
+
     var query = isar.tripModels.filter().statusEqualTo('active');
-    
+
     if (driverId != null) {
       query = query.driverIdEqualTo(driverId);
     }
@@ -29,12 +31,7 @@ class TripRepositoryImpl implements TripRepository {
       query = query.endLocationNameContains(searchQuery, caseSensitive: false);
     }
 
-    final localTrips = await query.sortByCreatedAtDesc().findAll();
-
-    // 2. Sync from remote in background
-    _syncFromRemote().ignore();
-
-    return localTrips;
+    return query.sortByCreatedAtDesc().findAll();
   }
 
   Future<void> _syncFromRemote() async {
@@ -44,7 +41,7 @@ class TripRepositoryImpl implements TripRepository {
     try {
       final response = await supabase
           .from('trips')
-          .select()
+          .select('*, profiles!driver_id(full_name, avatar_url)')
           .eq('status', 'active');
 
       final remoteTrips = (response as List).map((json) => TripModel.fromJson(json)).toList();
@@ -77,7 +74,7 @@ class TripRepositoryImpl implements TripRepository {
 
     try {
       await supabase.from('trips').upsert(trip.toJson());
-      
+
       trip.isSynced = true;
       await isar.writeTxn(() async {
         await isar.tripModels.put(trip);
@@ -94,7 +91,7 @@ class TripRepositoryImpl implements TripRepository {
       trip.status = status;
       trip.updatedAt = DateTime.now().toIso8601String();
       trip.isSynced = false;
-      
+
       await isar.writeTxn(() async {
         await isar.tripModels.put(trip);
       });
@@ -113,6 +110,10 @@ class TripRepositoryImpl implements TripRepository {
 
   @override
   Stream<List<TripModel>> watchTrips() {
+    // CRITICAL FIX: Kick off a remote sync every time watchTrips is called,
+    // so the Isar stream gets seeded with fresh Supabase data.
+    _syncFromRemote().ignore();
+
     return isar.tripModels
         .filter()
         .statusEqualTo('active')

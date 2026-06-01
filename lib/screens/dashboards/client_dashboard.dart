@@ -1,247 +1,173 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:maak/screens/chat_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:maak/screens/search/ride_search_screen.dart';
 import 'package:maak/screens/trips/my_trips_screen.dart';
+import 'package:maak/screens/chat_screen.dart';
 import 'package:maak/screens/profile/profile_screen.dart';
 import 'package:maak/theme/app_theme.dart';
-import 'package:maak/core/constants.dart';
 
-class ClientDashboard extends ConsumerStatefulWidget {
+
+class ClientDashboard extends StatefulWidget {
   const ClientDashboard({super.key});
 
   @override
-  ConsumerState<ClientDashboard> createState() => _ClientDashboardState();
+  State<ClientDashboard> createState() => _ClientDashboardState();
 }
 
-class _ClientDashboardState extends ConsumerState<ClientDashboard> {
-  int _tab = 0;
+class _ClientDashboardState extends State<ClientDashboard> {
+  int _currentIndex = 0;
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: const [
-          RideSearchScreen(),
-          MyTripsScreen(isDriver: false),
-          ChatScreen(),
-          ProfileScreen(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.search_outlined),
-              selectedIcon: Icon(Icons.search_rounded),
-              label: 'البحث'),
-          NavigationDestination(
-              icon: Icon(Icons.directions_car_outlined),
-              selectedIcon: Icon(Icons.directions_car_rounded),
-              label: 'رحلاتي'),
-          NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline_rounded),
-              selectedIcon: Icon(Icons.chat_bubble_rounded),
-              label: 'المحادثات'),
-          NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'حسابي'),
-        ],
-      ),
-    );
-  }
-}
+  final List<Widget> _screens = [
+    const RideSearchScreen(),
+    const MyTripsScreen(),
+    const ChatScreen(),
+    const ProfileScreen(),
+  ];
 
-// ── Booking Sheet ─────────────────────────────────────────────────────────────
-
-/// يُستدعى عند طلب رحلة — يعرض خيارات الدفع المتاحة عند السائق
-Future<void> showBookingSheet(
-  BuildContext context, {
-  required String driverId,
-  required String tripId,
-}) async {
-  // جلب وسائل الدفع المتاحة عند السائق
-  List<String> driverPayments = ['cash'];
-  try {
-    final data = await Supabase.instance.client
-        .from('profiles')
-        .select('available_payment_apps')
-        .eq('id', driverId)
-        .single();
-    driverPayments =
-        (data['available_payment_apps'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            ['cash'];
-  } catch (_) {}
-
-  if (!context.mounted) return;
-
-  await showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => _BookingSheet(
-      driverPayments: driverPayments,
-      tripId: tripId,
-    ),
-  );
-}
-
-class _BookingSheet extends StatefulWidget {
-  final List<String> driverPayments;
-  final String tripId;
-
-  const _BookingSheet(
-      {required this.driverPayments, required this.tripId});
-
-  @override
-  State<_BookingSheet> createState() => _BookingSheetState();
-}
-
-class _BookingSheetState extends State<_BookingSheet> {
-  String? _selectedPayment;
-  bool _isLoading = false;
-
-  Future<void> _confirm() async {
-    if (_selectedPayment == null) return;
-    setState(() => _isLoading = true);
-    try {
-      await Supabase.instance.client.from('bookings').insert({
-        'trip_id': widget.tripId,
-        'passenger_id':
-            Supabase.instance.client.auth.currentUser?.id ?? 'dev-client',
-        'payment_type': _selectedPayment,
-        'status': 'pending',
-        'created_at': DateTime.now().toIso8601String(),
-      });
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم تأكيد الحجز بنجاح!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final availableApps = AppConstants.kPaymentApps
-        .where((a) => widget.driverPayments.contains(a['id']))
-        .toList();
-
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        top: 24,
-        left: 24,
-        right: 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Handle
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text('اختر طريقة الدفع',
-              style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          const Text(
-            'هذه هي وسائل الدفع التي يقبلها السائق',
-            style: TextStyle(color: AppTheme.textLight, fontSize: 13),
-          ),
-          const SizedBox(height: 20),
-          ...availableApps.map((app) {
-            final id    = app['id'] as String;
-            final label = app['label'] as String;
-            final icon  = app['icon'] as IconData;
-            final sel   = _selectedPayment == id;
-            return GestureDetector(
-              onTap: () => setState(() => _selectedPayment = id),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 14),
+  /// Shows a beautiful exit confirmation dialog that matches our app identity
+  Future<bool> _showExitDialog() async {
+    return await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Icon
+              Container(
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
-                  color: sel
-                      ? AppTheme.primaryColor.withValues(alpha: 0.08)
-                      : Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: sel
-                        ? AppTheme.primaryColor
-                        : Colors.grey.shade200,
-                    width: sel ? 2 : 1,
-                  ),
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                  shape: BoxShape.circle,
                 ),
-                child: Row(
-                  children: [
-                    Icon(icon,
-                        color: sel
-                            ? AppTheme.primaryColor
-                            : AppTheme.textLight),
-                    const SizedBox(width: 12),
-                    Text(label,
-                        style: TextStyle(
-                            fontWeight: sel
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: sel
-                                ? AppTheme.primaryColor
-                                : AppTheme.textDark)),
-                    const Spacer(),
-                    if (sel)
-                      const Icon(Icons.check_circle_rounded,
-                          color: AppTheme.primaryColor),
-                  ],
+                child: Icon(Icons.waving_hand_rounded, color: Theme.of(context).colorScheme.primary, size: 32),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'ماشي تطلع؟ 😢',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-            );
-          }),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed:
-                (_selectedPayment == null || _isLoading) ? null : _confirm,
-            child: _isLoading
-                ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
-                : const Text('تأكيد الحجز'),
+              const SizedBox(height: 8),
+              Text(
+                'لو عندك رحلة قريبة حنتظرك!',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              // Buttons Row
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: Theme.of(context).colorScheme.outline),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text(
+                        'أطلع',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text(
+                        'أقعد 💪',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
+      ),
+    ) ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          return;
+        }
+        
+        final shouldExit = await _showExitDialog();
+        if (shouldExit && mounted) {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: _screens,
+        ),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: Theme.of(context).dividerColor, width: 1)),
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) => setState(() => _currentIndex = index),
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            type: BottomNavigationBarType.fixed,
+            selectedItemColor: Theme.of(context).colorScheme.primary,
+            unselectedItemColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 11),
+            elevation: 0,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.search_outlined),
+                activeIcon: Icon(Icons.search_rounded),
+                label: 'بحث',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.format_quote_outlined),
+                activeIcon: Icon(Icons.format_quote_rounded),
+                label: 'رحلاتك',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.chat_bubble_outline_rounded),
+                activeIcon: Icon(Icons.chat_bubble_rounded),
+                label: 'الرسايل',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.account_circle_outlined),
+                activeIcon: Icon(Icons.account_circle_rounded),
+                label: 'حسابك',
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
-
-// ── Profile Tab removed and replaced by ProfileScreen ──────────────────────────────────────────

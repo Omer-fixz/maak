@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/screens/registration_screen.dart';
 import 'package:maak/theme/app_theme.dart';
 
+/// ── شاشة الدخول — بنمط BlaBlaCar ──────────────────────────────────────────
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -11,13 +12,14 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey   = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>();
   final _identifierCtrl = TextEditingController();
-  final _passCtrl       = TextEditingController();
+  final _passCtrl = TextEditingController();
 
   bool _isLoading = false;
-  bool _obscure   = true;
-  bool _isEmail   = false;
+  bool _obscure = true;
+  bool _isEmail = false;
+  bool _showLoginForm = false; // true = عرض فورم الدخول
 
   @override
   void initState() {
@@ -51,30 +53,22 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final identifier = _getFinalIdentifier(_identifierCtrl.text);
+      
+      // We always use signInWithPassword because phone numbers are mapped to @maak.app
       final res = await Supabase.instance.client.auth.signInWithPassword(
-        email: _getFinalIdentifier(_identifierCtrl.text),
+        email: identifier,
         password: _passCtrl.text,
       );
-
-      // Fetch role immediately to determine navigation
-      final userId = res.user?.id;
-      if (userId != null) {
+      
+      if (res.user != null && mounted) {
         final profile = await Supabase.instance.client
             .from('profiles')
             .select('user_role')
-            .eq('id', userId)
-            .single();
-        
-        final role = profile['user_role'] as String?;
-        if (!mounted) return;
-
-        if (role == 'admin') {
-          Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
-        } else if (role == 'driver') {
-          Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
-        } else {
-          Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
-        }
+            .eq('id', res.user!.id)
+            .maybeSingle();
+        final role = profile?['user_role'] as String?;
+        _navigateByRole(role ?? 'passenger');
       }
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -87,11 +81,21 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _navigateByRole(String role) {
+    if (role == 'admin') {
+      Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
+    } else if (role == 'driver') {
+      Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
+    } else {
+      Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
+    }
+  }
+
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: Colors.red.shade600,
+        backgroundColor: Theme.of(context).colorScheme.error,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -100,159 +104,297 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: _showLoginForm ? _buildLoginForm() : _buildOptionsView(),
+        ),
+      ),
+    );
+  }
 
-                // Logo
-                const Center(
-                  child: CircleAvatar(
-                    radius: 52,
-                    backgroundColor: AppTheme.primaryColor,
-                    child: Icon(Icons.directions_car_rounded,
-                        size: 52, color: AppTheme.white),
+  // ═══════════════════════════════════════════════════════════════════════════
+  // ── Options View (BlaBlaCar login style) ──────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  Widget _buildOptionsView() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 56),
+
+        // Logo
+        const MashiLogo(size: 48),
+        const SizedBox(height: 40),
+
+        // عنوان
+        Text(
+          'كيــف عايز تـدّخُل؟',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'اختار الطريقة المناسبة ليك',
+          style: TextStyle(
+            fontSize: 15,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 40),
+
+        // ── خيارات الدخول (ListTile style — زي BlaBlaCar) ────────────
+        _LoginOptionTile(
+          icon: Icons.phone_android_rounded,
+          title: 'كمّل برقم التلفون',
+          onTap: () => setState(() {
+            _showLoginForm = true;
+            _isEmail = false;
+            _identifierCtrl.clear();
+          }),
+        ),
+        const Divider(height: 1, indent: 56),
+
+        _LoginOptionTile(
+          icon: Icons.email_outlined,
+          title: 'كمّل بالإيميل',
+          onTap: () => setState(() {
+            _showLoginForm = true;
+            _isEmail = true;
+            _identifierCtrl.clear();
+          }),
+        ),
+        const Divider(height: 1, indent: 56),
+
+        const SizedBox(height: 48),
+
+        // ── رابط التسجيل ────────────────────────────────────────────
+        Center(
+          child: GestureDetector(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RegistrationScreen()),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'ما عندك حساب؟ ',
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 15),
                   ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'مرحباً بك في معك',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 28,
+                  TextSpan(
+                    text: 'أضغــط هنا و سجّــل معانا🫵',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textDark),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'سجّل دخولك ببريدك الإلكتروني أو رقم الهاتف',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: AppTheme.textLight),
-                ),
-                const SizedBox(height: 40),
-
-                // المعرف (إيميل أو هاتف)
-                TextFormField(
-                  controller: _identifierCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: _dec(
-                    _isEmail ? 'البريد الإلكتروني' : 'رقم الهاتف',
-                    _isEmail ? Icons.email_outlined : Icons.phone_android_rounded,
-                    prefix: _isEmail ? null : _prefix(),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'يرجى إدخال البيانات';
-                    if (!_isEmail && v.trim().length < 9) return 'رقم الهاتف قصير جداً';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // كلمة المرور
-                TextFormField(
-                  controller: _passCtrl,
-                  obscureText: _obscure,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _signIn(),
-                  decoration: _dec(
-                    'كلمة المرور',
-                    Icons.lock_outline_rounded,
-                    suffix: IconButton(
-                      icon: Icon(
-                          _obscure ? Icons.visibility_off : Icons.visibility,
-                          color: AppTheme.textLight),
-                      onPressed: () => setState(() => _obscure = !_obscure),
+                      fontSize: 15,
+                      decorationColor: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                  validator: (v) =>
-                      (v == null || v.length < 6) ? 'كلمة المرور 6 أحرف على الأقل' : null,
-                ),
-                const SizedBox(height: 28),
+                ],
+              ),
+            ),
+          ),
+        ),
 
-                // زر الدخول
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _signIn,
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                              color: AppTheme.white, strokeWidth: 2),
-                        )
-                      : const Text('تسجيل الدخول'),
-                ),
-                const SizedBox(height: 32),
+        const SizedBox(height: 40),
 
-                // رابط إنشاء حساب
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+        // ── شروط ────────────────────────────────────────────────────
+        Center(
+          child: Text(
+            'بالدخول أنت موافق على الشروط والأحكام',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // ── Login Form (email/phone + password) ───────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  Widget _buildLoginForm() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 16),
+
+          // Back button
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () => setState(() => _showLoginForm = false),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Logo
+          const MashiLogo(size: 40),
+          const SizedBox(height: 24),
+
+          Text(
+            _isEmail ? 'ادخل بالإيميل' : 'ادخل برقم التلفون',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 32),
+
+          // المعرف (إيميل أو هاتف)
+          TextFormField(
+            controller: _identifierCtrl,
+            keyboardType: _isEmail ? TextInputType.emailAddress : TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: _isEmail ? 'الإيميل' : 'رقم التلفون',
+              prefixIcon: _isEmail
+                  ? Icon(Icons.email_outlined, color: Theme.of(context).colorScheme.primary)
+                  : null,
+              prefix: _isEmail ? null : _prefix(),
+            ),
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'يرجى إدخال البيانات';
+              if (!_isEmail && v.trim().length < 9) return 'رقم التلفون قصير جداً';
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // كلمة المرور
+          TextFormField(
+            controller: _passCtrl,
+            obscureText: _obscure,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _signIn(),
+            decoration: InputDecoration(
+              labelText: 'كلمة المرور',
+              prefixIcon: Icon(Icons.lock_outline_rounded, color: Theme.of(context).colorScheme.primary),
+              suffixIcon: IconButton(
+                icon: Icon(
+                    _obscure ? Icons.visibility_off : Icons.visibility,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+            validator: (v) =>
+                (v == null || v.length < 6) ? 'كلمة المرور 6 أحرف على الأقل' : null,
+          ),
+          const SizedBox(height: 28),
+
+          // زر الدخول
+          SizedBox(
+            height: 52,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _signIn,
+              child: _isLoading
+                  ? SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.onPrimary, strokeWidth: 2),
+                    )
+                  : const Text('تسجيل دخول', style: TextStyle(fontSize: 17)),
+            ),
+          ),
+          const SizedBox(height: 32),
+
+          // رابط التسجيل
+          Center(
+            child: GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RegistrationScreen()),
+              ),
+              child: Text.rich(
+                TextSpan(
                   children: [
-                    const Text('ليس لديك حساب؟ ',
-                        style: TextStyle(color: AppTheme.textLight)),
-                    GestureDetector(
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const RegistrationScreen())),
-                      child: const Text(
-                        'أنشئ حساباً',
-                        style: TextStyle(
-                            color: AppTheme.primaryColor,
-                            fontWeight: FontWeight.bold),
+                    TextSpan(
+                      text: 'ما عندك حساب؟ ',
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    TextSpan(
+                      text: 'سجّل معانا',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                        decoration: TextDecoration.underline,
+                        decorationColor: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'بالدخول أنت توافق على الشروط والأحكام',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: AppTheme.textLight),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 16),
+        ],
       ),
     );
   }
 
   Widget _prefix() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: const Text('+249',
+        child: Text('+249',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.textDark)),
+                color: Theme.of(context).colorScheme.onSurface)),
       );
+}
 
-  InputDecoration _dec(String label, IconData icon,
-      {Widget? prefix, Widget? suffix}) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: prefix ?? Icon(icon, color: AppTheme.primaryColor),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: AppTheme.backgroundColor,
-      border: OutlineInputBorder(
+// ═══════════════════════════════════════════════════════════════════════════════
+// ── Login Option Tile ───────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _LoginOptionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  const _LoginOptionTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+      leading: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300)),
-      enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300)),
-      focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppTheme.primaryColor, width: 2)),
-      errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red)),
+        ),
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 24),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
+      trailing: Icon(
+        Icons.arrow_forward_ios_rounded,
+        size: 16,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onTap: onTap,
     );
   }
 }

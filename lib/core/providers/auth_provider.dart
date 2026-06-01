@@ -12,12 +12,12 @@ final otpServiceProvider   = Provider<OtpService>((ref)  => OtpService());
 
 // 🚧 DEV: غيّر الـ role هنا أو من الـ Drawer في التطبيق
 const _kMockProfiles = {
-  'client': UserModel(
+  'passenger': UserModel(
     id: 'dev-client',
     fullName: 'Omer Dev',
     phone: '+249912345678',
     email: '0912345678@maak.app',
-    role: 'client',
+    userRole: 'passenger',
     isVerified: true,
     currentLat: 15.5007,
     currentLng: 32.5599,
@@ -27,7 +27,7 @@ const _kMockProfiles = {
     fullName: 'Ahmed Driver',
     phone: '+249987654321',
     email: '0987654321@maak.app',
-    role: 'driver',
+    userRole: 'driver',
     isVerified: true,
     currentLat: 15.5107,
     currentLng: 32.5699,
@@ -38,7 +38,7 @@ const _kMockProfiles = {
     fullName: 'Admin Maak',
     phone: '+249900000000',
     email: 'admin@maak.app',
-    role: 'admin',
+    userRole: 'admin',
     isVerified: true,
   ),
 };
@@ -63,8 +63,7 @@ final currentProfileProvider = FutureProvider<UserModel?>((ref) async {
   try {
     final data = await supabase
         .from('profiles')
-        .select(
-            'id, email, phone, full_name, role, is_verified, current_lat, current_lng, available_payment_apps, created_at')
+        .select()
         .eq('id', user.id)
         .single();
     return UserModel.fromJson(data);
@@ -73,7 +72,7 @@ final currentProfileProvider = FutureProvider<UserModel?>((ref) async {
       id: user.id,
       email: user.email,
       fullName: user.userMetadata?['full_name'] as String?,
-      role: user.userMetadata?['role'] as String? ?? 'client',
+      userRole: user.userMetadata?['user_role'] as String? ?? 'passenger',
     );
   }
 });

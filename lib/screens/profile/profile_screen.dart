@@ -11,6 +11,12 @@ import 'package:maak/screens/profile/edit_profile_screen.dart';
 import 'package:maak/screens/profile/wallet_screen.dart';
 import 'package:maak/services/image_service.dart';
 
+import 'package:maak/core/providers/theme_provider.dart';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ── Profile Screen (BlaBlaCar Tabbed Style) ───────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
@@ -30,13 +36,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: 8),
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Theme.of(context).dividerColor, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 16),
             ListTile(
-              leading: const Icon(Icons.photo_library),
+              leading: Icon(Icons.photo_library, color: Theme.of(context).colorScheme.primary),
               title: const Text('المعرض'),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),
             ListTile(
-              leading: const Icon(Icons.camera_alt),
+              leading: Icon(Icons.camera_alt, color: Theme.of(context).colorScheme.primary),
               title: const Text('الكاميرا'),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
@@ -46,66 +55,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     if (source == null) return;
-
     setState(() => _isProcessing = true);
-    
     try {
       final File? imageFile = await _imageService.pickImage(source: source);
-      if (imageFile == null) {
-        setState(() => _isProcessing = false);
-        return;
-      }
-
+      if (imageFile == null) return;
       final success = await _imageService.updateProfileAvatar(imageFile);
-      
       if (success) {
         ref.invalidate(currentProfileProvider);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم تحديث الصورة الشخصية بنجاح')),
-          );
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('فشل تحديث الصورة')),
-          );
-        }
-      }
-    } finally {
-      if (mounted) setState(() => _isProcessing = false);
-    }
-  }
-
-  Future<void> _switchRole(UserModel profile) async {
-    final newRole = profile.role == 'driver' ? 'client' : 'driver';
-    
-    setState(() => _isProcessing = true);
-    try {
-      await _supabase.from('profiles').update({
-        'user_role': newRole,
-      }).eq('id', profile.id);
-
-      await _supabase.auth.updateUser(UserAttributes(
-        data: {'role': newRole},
-      ));
-
-      ref.invalidate(currentProfileProvider);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم التحويل إلى وضع ${newRole == 'driver' ? 'السائق' : 'الراكب'}')),
-        );
-
-        // إعادة توجيه للداشبورد الصحيح فوراً
-        final route = newRole == 'driver' ? '/driver_dashboard' : '/dashboard';
-        Navigator.pushNamedAndRemoveUntil(context, route, (_) => false);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ في تحويل الدور: $e')),
-        );
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تحديث الصورة بنجاح')));
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -117,22 +74,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('تسجيل الخروج'),
-        content: const Text('هل أنت متأكد أنك تريد تسجيل الخروج؟'),
+        content: const Text('متأكد إنك عايز تطلع؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('تسجيل خروج', style: TextStyle(color: Colors.red)),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('اطلع', style: TextStyle(color: Theme.of(context).colorScheme.error))),
         ],
       ),
     );
 
     if (confirm == true) {
       await _supabase.auth.signOut();
-      if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-      }
+      if (mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
     }
   }
 
@@ -140,239 +92,303 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(currentProfileProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('الملف الشخصي'),
-        elevation: 0,
-      ),
-      body: profileAsync.when(
-        data: (profile) => profile == null ? const Center(child: Text('لم يتم العثور على بيانات')) : _buildBody(profile),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('حدث خطأ: $e')),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: AppBar(
+          toolbarHeight: 0,
+          bottom: TabBar(
+            labelColor: Theme.of(context).colorScheme.onSurface,
+            unselectedLabelColor: Theme.of(context).hintColor,
+            indicatorColor: Theme.of(context).colorScheme.onSurface,
+            indicatorWeight: 3,
+            labelStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            tabs: [
+              Tab(text: 'عنك'),
+              Tab(text: 'الحساب'),
+            ],
+          ),
+        ),
+        body: profileAsync.when(
+          loading: () => Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+          error: (e, _) => Center(child: Text('حصل خطأ: $e')),
+          data: (profile) => profile == null
+              ? const Center(child: Text('ما لقينا بيانات'))
+              : TabBarView(
+                  children: [
+                    _AboutYouTab(profile: profile, onImageTap: () => _handleImageSelection(profile), isProcessing: _isProcessing),
+                    _AccountTab(profile: profile, onLogout: _handleLogout),
+                  ],
+                ),
+        ),
       ),
     );
   }
+}
 
-  Widget _buildBody(UserModel profile) {
-    final bool isDriver = profile.role == 'driver';
+// ═══════════════════════════════════════════════════════════════════════════════
+// ── About You Tab ───────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
 
+class _AboutYouTab extends StatelessWidget {
+  final UserModel profile;
+  final VoidCallback onImageTap;
+  final bool isProcessing;
+
+  const _AboutYouTab({required this.profile, required this.onImageTap, required this.isProcessing});
+
+  @override
+  Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildProfileHeader(profile),
-          const SizedBox(height: 30),
-
-          _buildSectionHeader('المعلومات الشخصية'),
-          _buildSettingsTile(
-            icon: Icons.person_outline,
-            title: 'تعديل البيانات',
-            subtitle: profile.fullName ?? 'غير محدد',
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen())),
-          ),
-          _buildSettingsTile(
-            icon: Icons.email_outlined,
-            title: 'البريد الإلكتروني',
-            subtitle: profile.email ?? 'غير محدد',
-            onTap: () {},
-          ),
-          _buildSettingsTile(
-            icon: Icons.phone_outlined,
-            title: 'رقم الهاتف',
-            subtitle: profile.phone ?? 'غير محدد',
-            onTap: null,
-          ),
-
-          if (isDriver) ...[
-            const SizedBox(height: 20),
-            _buildSectionHeader('الخدمات المالية'),
-            _buildSettingsTile(
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'المحفظة الرقمية',
-              subtitle: 'عرض الرصيد والمعاملات',
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-            ),
-            _buildSettingsTile(
-              icon: Icons.add_card_outlined,
-              title: 'طلب شحن رصيد',
-              subtitle: 'إضافة رصيد عبر إيصال تحويل',
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-            ),
-            _buildSettingsTile(
-              icon: Icons.gavel_outlined,
-              title: 'دفع الغرامات',
-              subtitle: 'مراجعة وتسوية المتأخرات',
-              onTap: () {},
-            ),
-          ],
-
-          const SizedBox(height: 20),
-          _buildSectionHeader('الحساب'),
-          _buildSettingsTile(
-            icon: isDriver ? Icons.person_search_outlined : Icons.drive_eta_outlined,
-            title: isDriver ? 'تبديل إلى وضع الراكب' : 'تبديل إلى وضع السائق',
-            subtitle: 'تغيير نوع الحساب الحالي',
-            onTap: () => _switchRole(profile),
-            trailing: Switch(
-              value: isDriver,
-              onChanged: (_) => _switchRole(profile),
-              thumbColor: WidgetStatePropertyAll(AppTheme.primaryColor),
-            ),
-          ),
-          _buildSettingsTile(
-            icon: Icons.logout_rounded,
-            title: 'تسجيل الخروج',
-            textColor: Colors.red,
-            iconColor: Colors.red,
-            onTap: _handleLogout,
+          // Header (Avatar + Name)
+          Row(
+            children: [
+              GestureDetector(
+                onTap: onImageTap,
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 44,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+                      backgroundImage: profile.avatarUrl != null ? CachedNetworkImageProvider(profile.avatarUrl!) : null,
+                      child: profile.avatarUrl == null ? Icon(Icons.person, size: 50, color: Theme.of(context).hintColor) : null,
+                    ),
+                    if (isProcessing)
+                      const Positioned.fill(
+                        child: CircleAvatar(
+                          backgroundColor: Colors.black26,
+                          child: CircularProgressIndicator(color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.fullName ?? 'مستخدم',
+                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('عضو جديد', style: TextStyle(fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurface),
+            ],
           ),
           
-          const SizedBox(height: 40),
-          Text(
-            'Maak App v1.0.0',
-            style: TextStyle(color: AppTheme.textLight.withOpacity(0.5), fontSize: 12),
+          const SizedBox(height: 32),
+
+          // Completion Card
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface, // light blue tint
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'أكمل بيانات حسابك',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  profile.userRole == 'driver' 
+                      ? 'ده بيساعد في بناء الثقة، وبيشجع الركاب يسافروا معاك.'
+                      : 'ده بيساعد في بناء الثقة، وبيشجع الكباتن يقبلوا طلباتك.',
+                  style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface, height: 1.5),
+                ),
+                const SizedBox(height: 16),
+                Text('0 من 6 مكتملة', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+                const SizedBox(height: 12),
+                Row(
+                  children: List.generate(6, (index) => Expanded(
+                    child: Container(
+                      height: 4,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).dividerColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  )),
+                ),
+                const SizedBox(height: 20),
+                GestureDetector(
+                  onTap: onImageTap,
+                  child: Text(
+                    'إضافة صورة شخصية',
+                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
           ),
+          
+          const SizedBox(height: 24),
+          GestureDetector(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen())),
+            child: Text(
+              'تعديل البيانات الشخصية',
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ),
+          
+          const SizedBox(height: 32),
+          Divider(color: Theme.of(context).dividerColor),
+          const SizedBox(height: 32),
+
+          // Verification Section
+          Text(
+            'وثق حسابك',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+          ),
+          const SizedBox(height: 24),
+          _buildVerifyItem(Icons.add, 'توثيق الهوية'),
+          _buildVerifyItem(Icons.add, 'تأكيد الإيميل', subtitle: profile.email),
+          _buildVerifyItem(Icons.add, 'تأكيد رقم التلفون', subtitle: profile.phone),
         ],
       ),
     );
   }
 
-  Widget _buildProfileHeader(UserModel profile) {
-    return Column(
-      children: [
-        Stack(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.primaryColor, width: 2),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 5)),
+  Widget _buildVerifyItem(IconData icon, String title, {String? subtitle}) {
+    return Builder(
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                ),
+                child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
+              ),
+              const SizedBox(width: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                  if (subtitle != null && subtitle.isNotEmpty)
+                    Text(subtitle, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.primary)),
                 ],
               ),
-              child: CircleAvatar(
-                radius: 60,
-                backgroundColor: Colors.grey[200],
-                child: ClipOval(
-                  child: profile.avatarUrl != null
-                      ? CachedNetworkImage(
-                          imageUrl: profile.avatarUrl!,
-                          placeholder: (context, url) => const CircularProgressIndicator(),
-                          errorWidget: (context, url, error) => const Icon(Icons.person, size: 60, color: AppTheme.textLight),
-                          fit: BoxFit.cover,
-                          width: 120,
-                          height: 120,
-                        )
-                      : const Icon(Icons.person, size: 60, color: AppTheme.textLight),
-                ),
-              ),
-            ),
-            if (_isProcessing)
-              const Positioned.fill(
-                child: CircleAvatar(
-                  radius: 60,
-                  backgroundColor: Colors.black26,
-                  child: CircularProgressIndicator(color: Colors.white),
-                ),
-              ),
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: GestureDetector(
-                onTap: () => _handleImageSelection(profile),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.primaryColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text(
-          profile.fullName ?? 'مستخدم',
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.textDark),
-        ),
-        if (profile.role == 'driver')
-          Container(
-            margin: const EdgeInsets.only(top: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.verified, color: AppTheme.primaryColor, size: 16),
-                SizedBox(width: 4),
-                Text(
-                  'سائق معتمد',
-                  style: TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ],
-            ),
+            ],
           ),
+        );
+      }
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ── Account Tab ─────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _AccountTab extends ConsumerWidget {
+  final UserModel profile;
+  final VoidCallback onLogout;
+
+  const _AccountTab({required this.profile, required this.onLogout});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeProvider);
+    final isDarkMode = themeMode == ThemeMode.dark;
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      children: [
+        _buildListTile(context, 'التقييمات'),
+        if (profile.userRole == 'driver')
+          _buildListTile(context, 'الركاب المحفوظين'),
+        Divider(color: Theme.of(context).dividerColor, height: 1),
+        
+        // Theme Toggle added here
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'الوضع الليلي',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              Switch(
+                value: isDarkMode,
+                onChanged: (value) {
+                  ref.read(themeProvider.notifier).toggleTheme();
+                },
+                activeColor: Theme.of(context).colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
+        Divider(color: Theme.of(context).dividerColor, height: 1),
+
+        _buildListTile(context, 'تفضيلات التواصل'),
+        _buildListTile(context, 'كلمة المرور'),
+        _buildListTile(context, 'العنوان البريدي'),
+        Divider(color: Theme.of(context).dividerColor, height: 1),
+        
+        if (profile.userRole == 'driver') ...[
+          _buildListTile(context, 'طرق السحب (للسواق)'),
+          _buildListTile(context, 'التحويلات'),
+          Divider(color: Theme.of(context).dividerColor, height: 1),
+        ],
+        
+        _buildListTile(context, 'طرق الدفع', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
+        _buildListTile(context, 'المدفوعات والمستردات'),
+        Divider(color: Theme.of(context).dividerColor, height: 1),
+        
+        _buildListTile(context, 'المساعدة'),
+        _buildListTile(context, 'الشروط والأحكام'),
+        _buildListTile(context, 'حماية البيانات'),
+        Divider(color: Theme.of(context).dividerColor, height: 1),
+        
+        _buildListTile(context, 'تسجيل الخروج', isDestructive: true, onTap: onLogout),
       ],
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      color: Colors.grey[100],
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: AppTheme.textLight,
-          letterSpacing: 1.1,
+  Widget _buildListTile(BuildContext context, String title, {VoidCallback? onTap, bool isDestructive = false}) {
+    return InkWell(
+      onTap: onTap ?? () {},
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: isDestructive ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurface, size: 24),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _buildSettingsTile({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    VoidCallback? onTap,
-    Color? textColor,
-    Color? iconColor,
-    Widget? trailing,
-  }) {
-    return ListTile(
-      onTap: onTap,
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: (iconColor ?? AppTheme.primaryColor).withOpacity(0.1),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: iconColor ?? AppTheme.primaryColor, size: 22),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: textColor ?? AppTheme.textDark,
-          fontSize: 16,
-        ),
-      ),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle,
-              style: const TextStyle(color: AppTheme.textLight, fontSize: 13),
-            )
-          : null,
-      trailing: trailing ?? (onTap != null ? const Icon(Icons.chevron_right, color: AppTheme.textLight) : null),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
     );
   }
 }

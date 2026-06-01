@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/models/trip_model.dart';
 import 'package:maak/core/constants.dart';
 import 'package:maak/main.dart' show kDevMode;
+import 'package:ulid/ulid.dart';
 
 class TripService {
   final _supabase = Supabase.instance.client;

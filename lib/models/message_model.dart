@@ -15,6 +15,10 @@ class MessageModel {
   String? bookingId;
   late String content;
   
+  // ── New field (not in old .g.dart, so @ignore) ──────────────────────
+  @ignore
+  bool isRead = false;
+
   @Index()
   bool isSynced = false;
 
@@ -34,6 +38,7 @@ class MessageModel {
       ..receiverId = receiverId
       ..content = content
       ..bookingId = bookingId
+      ..isRead = false
       ..isSynced = false
       ..createdAt = DateTime.now();
   }
@@ -44,6 +49,7 @@ class MessageModel {
     'receiver_id': receiverId,
     'booking_id': bookingId,
     'content': content,
+    'is_read': isRead,
     'created_at': createdAt.toIso8601String(),
   };
 
@@ -54,6 +60,7 @@ class MessageModel {
       ..receiverId = json['receiver_id'] ?? ''
       ..bookingId = json['booking_id']
       ..content = json['content'] ?? ''
+      ..isRead = json['is_read'] ?? false
       ..isSynced = true
       ..createdAt = DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String());
   }

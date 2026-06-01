@@ -13,12 +13,12 @@ class TripModel {
   late String driverId;
   late String startLocationName;
   late String endLocationName;
-  late String departureTime;
+  late String departureTime;  // Keep as String for Isar compatibility
   String? arrivalTime;
   late int availableSeats;
   late double price;
   late String vehicleType;
-  late String status; // 'active' | 'completed' | 'cancelled'
+  late String status; // 'active' | 'in_progress' | 'completed' | 'cancelled'
   String? notes;
   String? description;
   String? meetingPoint;
@@ -33,6 +33,15 @@ class TripModel {
 
   @Index()
   bool isSynced = false;
+
+  // ── New fields (not indexed in old .g.dart, so we use @ignore) ────────
+  // These are stored in Supabase but not in Isar (until generator is re-enabled)
+  @ignore
+  String? vehicleId;
+  
+  bool hasAc = false;
+  String? driverName;
+  String? driverAvatarUrl;
 
   TripModel({
     this.id = '',
@@ -55,6 +64,8 @@ class TripModel {
     this.pickupLng,
     this.destLat,
     this.destLng,
+    this.vehicleId,
+    this.hasAc = false,
   });
 
   static TripModel createNew({
@@ -65,6 +76,8 @@ class TripModel {
     required int availableSeats,
     required double price,
     required String vehicleType,
+    String? vehicleId,
+    bool hasAc = false,
     String? description,
     double? pickupLat,
     double? pickupLng,
@@ -80,6 +93,8 @@ class TripModel {
       ..availableSeats = availableSeats
       ..price = price
       ..vehicleType = vehicleType
+      ..vehicleId = vehicleId
+      ..hasAc = hasAc
       ..status = 'active'
       ..description = description
       ..paymentType = 'pending'
@@ -130,7 +145,11 @@ class TripModel {
       pickupLng: (json['pickup_lng'] as num?)?.toDouble(),
       destLat: (json['dest_lat'] as num?)?.toDouble(),
       destLng: (json['dest_lng'] as num?)?.toDouble(),
-    );
+      vehicleId: json['vehicle_id'] as String?,
+      hasAc: json['has_ac'] as bool? ?? false,
+    )
+      ..driverName = json['profiles']?['full_name'] as String?
+      ..driverAvatarUrl = json['profiles']?['avatar_url'] as String?;
   }
 
   Map<String, dynamic> toJson() => {
@@ -154,6 +173,8 @@ class TripModel {
         'pickup_lng': pickupLng,
         'dest_lat': destLat,
         'dest_lng': destLng,
+        'vehicle_id': vehicleId,
+        'has_ac': hasAc,
       };
 
   TripModel copyWith({
@@ -177,6 +198,8 @@ class TripModel {
     double? pickupLng,
     double? destLat,
     double? destLng,
+    String? vehicleId,
+    bool? hasAc,
   }) =>
       TripModel(
         id: id ?? this.id,
@@ -199,5 +222,7 @@ class TripModel {
         pickupLng: pickupLng ?? this.pickupLng,
         destLat: destLat ?? this.destLat,
         destLng: destLng ?? this.destLng,
+        vehicleId: vehicleId ?? this.vehicleId,
+        hasAc: hasAc ?? this.hasAc,
       );
 }
