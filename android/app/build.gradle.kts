@@ -7,8 +7,8 @@ plugins {
 
 android {
     namespace = "maak.fixz"
-    compileSdk = 36
-    ndkVersion = "28.2.13676358"
+    compileSdk = 35 // تحديث للإصدار 35 المستقر
+    ndkVersion = "27.0.12077973" // نسخة مستقرة من الـ NDK
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -17,9 +17,7 @@ android {
     }
 
     kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
+        jvmToolchain(17) // ضمان توافق نسخة الكومبايلر مع الجافا
     }
 
     packaging {
@@ -55,6 +53,12 @@ flutter {
 }
 
 dependencies {
+    // Force older version of core-ktx to avoid API 36 / AGP 8.9.1 requirements
+    constraints {
+        implementation("androidx.core:core:1.13.1")
+        implementation("androidx.core:core-ktx:1.13.1")
+    }
+
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation(platform("com.google.firebase:firebase-bom:33.9.0"))
     implementation("com.google.firebase:firebase-analytics")
