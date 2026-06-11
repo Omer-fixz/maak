@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/screens/registration_screen.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:maak/utils/driver_routing.dart';
 
 /// ── شاشة الدخول — بنمط BlaBlaCar ──────────────────────────────────────────
 class LoginScreen extends StatefulWidget {
@@ -68,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
             .eq('id', res.user!.id)
             .maybeSingle();
         final role = profile?['user_role'] as String?;
-        _navigateByRole(role ?? 'passenger');
+        _navigateByRole(role ?? 'passenger', res.user!.id);
       }
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -81,11 +82,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _navigateByRole(String role) {
+  void _navigateByRole(String role, String userId) {
     if (role == 'admin') {
       Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
     } else if (role == 'driver') {
-      Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
+      navigateDriver(context, userId);
     } else {
       Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
     }

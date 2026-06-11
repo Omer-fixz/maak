@@ -20,6 +20,10 @@ import 'package:maak/screens/dashboards/admin_dashboard.dart';
 import 'package:maak/screens/dashboards/client_dashboard.dart';
 import 'package:maak/screens/dashboards/driver_dashboard.dart';
 import 'package:maak/screens/dashboards/admin/topup_requests_screen.dart';
+import 'package:maak/screens/otp_screen.dart';
+import 'package:maak/screens/auth/driver_onboarding_screen.dart';
+import 'package:maak/screens/splash_screen.dart';
+import 'package:maak/utils/driver_routing.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 🚧 DEV MODE — اضبط هذا المتغير
@@ -110,16 +114,7 @@ class MaakApp extends ConsumerWidget {
       ],
       supportedLocales: const [Locale('ar', 'AE')],
       locale: const Locale('ar', 'AE'),
-      home: Column(
-        children: [
-          const ConnectivityBanner(),
-          Expanded(
-            child: kDevMode
-                ? const ClientDashboard() // 🚧 DEV: مباشرة للـ Dashboard
-                : const _AuthGate(), // ✅ PROD: التدفق الطبيعي
-          ),
-        ],
-      ),
+      home: const SplashScreen(), // PROD: SplashScreen is the initial route; kDevMode uses named route '/dashboard' directly
       routes: {
         '/login':           (_) => const LoginScreen(),
         '/dashboard':       (_) => const ClientDashboard(),
@@ -127,6 +122,8 @@ class MaakApp extends ConsumerWidget {
         '/admin_dashboard': (_) => const AdminDashboard(),
         '/driver_dashboard': (_) => const DriverDashboard(),
         '/admin_topup_requests': (_) => const AdminTopupRequestsScreen(),
+        '/otp': (_) => const OtpScreen(),
+        '/driver_onboarding': (_) => const DriverOnboardingScreen(),
       },
     );
   }
@@ -134,14 +131,14 @@ class MaakApp extends ConsumerWidget {
 
 // ─── Auth Gate (PROD only) ────────────────────────────────────────────────────
 
-class _AuthGate extends StatefulWidget {
-  const _AuthGate();
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
 
   @override
-  State<_AuthGate> createState() => _AuthGateState();
+  State<AuthGate> createState() => AuthGateState();
 }
 
-class _AuthGateState extends State<_AuthGate> {
+class AuthGateState extends State<AuthGate> {
   final _authService = AuthService();
 
   @override
@@ -158,7 +155,7 @@ class _AuthGateState extends State<_AuthGate> {
         if (profile?.userRole == 'admin') {
           Navigator.pushNamedAndRemoveUntil(context, '/admin_dashboard', (_) => false);
         } else if (profile?.userRole == 'driver') {
-          Navigator.pushNamedAndRemoveUntil(context, '/driver_dashboard', (_) => false);
+          navigateDriver(context, profile?.id ?? '');
         } else {
           Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (_) => false);
         }
@@ -189,3 +186,4 @@ class _AuthGateState extends State<_AuthGate> {
     );
   }
 }
+  

@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:maak/services/auth_service.dart';
-import 'package:maak/screens/login_screen.dart';
-import 'package:maak/screens/dashboards/admin_dashboard.dart';
-import 'package:maak/screens/dashboards/client_dashboard.dart';
-import 'package:maak/screens/dashboards/driver_dashboard.dart';
+import 'package:maak/main.dart';
+import 'package:maak/features/delivery/presentation/widgets/connectivity_banner.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -14,8 +10,6 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  final _authService = AuthService();
-
   @override
   void initState() {
     super.initState();
@@ -28,31 +22,17 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
-    final session = Supabase.instance.client.auth.currentSession;
-
-    if (session == null) {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/login');
-      }
-      return;
-    }
-
-    try {
-      final profile = await _authService.getCurrentUserProfile();
-      if (!mounted) return;
-
-      if (profile?.userRole == 'admin') {
-        Navigator.pushReplacementNamed(context, '/admin_dashboard');
-      } else if (profile?.userRole == 'driver') {
-        Navigator.pushReplacementNamed(context, '/driver_dashboard');
-      } else {
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      }
-    } catch (e) {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/login');
-      }
-    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const Column(
+          children: [
+            ConnectivityBanner(),
+            Expanded(child: AuthGate()),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -64,7 +44,7 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             // يمكن استبداله بشعار التطبيق لاحقاً
             Icon(Icons.directions_car, size: 100, color: Colors.blue),
-            S зазо(height: 20),
+            SizedBox(height: 20),
             CircularProgressIndicator(),
           ],
         ),

@@ -64,7 +64,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         password: _passCtrl.text,
         data: {
           'full_name': _nameCtrl.text.trim(),
-          'role': _role,
+          'user_role': _role,
         },
       );
 
@@ -79,7 +79,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         'full_name': _nameCtrl.text.trim(),
         'phone': phoneValue,
         'email': _isEmail ? _identifierCtrl.text.trim() : finalEmail,
-        'role': _role,
+        'user_role': _role,
         'is_verified': false,
         'updated_at': DateTime.now().toIso8601String(),
       }, onConflict: 'id');

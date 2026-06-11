@@ -295,6 +295,24 @@ class _AboutYouTab extends StatelessWidget {
   }
 }
 
+// ─── Coming Soon Helper ───────────────────────────────────────────────────────
+
+void _showComingSoon(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('قريباً'),
+      content: const Text('هذه الميزة ستكون متوفرة قريباً!'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('حسناً'),
+        ),
+      ],
+    ),
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // ── Account Tab ─────────────────────────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -313,9 +331,9 @@ class _AccountTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
-        _buildListTile(context, 'التقييمات'),
+        _buildListTile(context, 'التقييمات', onTap: () => _showComingSoon(context)),
         if (profile.userRole == 'driver')
-          _buildListTile(context, 'الركاب المحفوظين'),
+          _buildListTile(context, 'الركاب المحفوظين', onTap: () => _showComingSoon(context)),
         Divider(color: Theme.of(context).dividerColor, height: 1),
         
         // Theme Toggle added here
@@ -344,24 +362,24 @@ class _AccountTab extends ConsumerWidget {
         ),
         Divider(color: Theme.of(context).dividerColor, height: 1),
 
-        _buildListTile(context, 'تفضيلات التواصل'),
-        _buildListTile(context, 'كلمة المرور'),
-        _buildListTile(context, 'العنوان البريدي'),
+        _buildListTile(context, 'تفضيلات التواصل', onTap: () => _showComingSoon(context)),
+        _buildListTile(context, 'كلمة المرور', onTap: () => _showComingSoon(context)),
+        _buildListTile(context, 'العنوان البريدي', onTap: () => _showComingSoon(context)),
         Divider(color: Theme.of(context).dividerColor, height: 1),
         
         if (profile.userRole == 'driver') ...[
-          _buildListTile(context, 'طرق السحب (للسواق)'),
-          _buildListTile(context, 'التحويلات'),
+          _buildListTile(context, 'طرق السحب (للسواق)', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
+          _buildListTile(context, 'التحويلات', onTap: () => _showComingSoon(context)),
           Divider(color: Theme.of(context).dividerColor, height: 1),
         ],
         
         _buildListTile(context, 'طرق الدفع', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
-        _buildListTile(context, 'المدفوعات والمستردات'),
+        _buildListTile(context, 'المدفوعات والمستردات', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()))),
         Divider(color: Theme.of(context).dividerColor, height: 1),
         
-        _buildListTile(context, 'المساعدة'),
-        _buildListTile(context, 'الشروط والأحكام'),
-        _buildListTile(context, 'حماية البيانات'),
+        _buildListTile(context, 'المساعدة', onTap: () => _showComingSoon(context)),
+        _buildListTile(context, 'الشروط والأحكام', onTap: () => _showComingSoon(context)),
+        _buildListTile(context, 'حماية البيانات', onTap: () => _showComingSoon(context)),
         Divider(color: Theme.of(context).dividerColor, height: 1),
         
         _buildListTile(context, 'تسجيل الخروج', isDestructive: true, onTap: onLogout),

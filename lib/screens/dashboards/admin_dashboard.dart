@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/theme/app_theme.dart';
 import 'package:maak/screens/dashboards/admin/driver_management_screen.dart';
+import 'package:maak/screens/dashboards/admin/driver_verification_screen.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -154,6 +155,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const DriverManagementScreen()),
+                      );
+                    },
+                  ),
+                  _SettingsTile(
+                    icon: Icons.verified_user_rounded,
+                    title: 'طلبات توثيق السائقين',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const DriverVerificationScreen()),
                       );
                     },
                   ),

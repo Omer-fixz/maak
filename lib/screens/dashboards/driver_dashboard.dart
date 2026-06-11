@@ -6,6 +6,7 @@ import 'package:maak/screens/trips/my_trips_screen.dart';
 import 'package:maak/screens/profile/profile_screen.dart';
 import 'package:maak/services/location_service.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:maak/screens/trips/create_trip_screen.dart';
 
 class DriverDashboard extends ConsumerStatefulWidget {
   const DriverDashboard({super.key});
@@ -145,6 +146,17 @@ class _DriverDashboardState extends ConsumerState<DriverDashboard> {
           ProfileScreen(),
         ],
       ),
+      floatingActionButton: _tab == 0
+          ? FloatingActionButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CreateTripScreen()),
+              ),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              child: const Icon(Icons.add_rounded),
+            )
+          : null,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,

@@ -198,6 +198,53 @@ class _ActiveTripPassengerScreenState extends State<ActiveTripPassengerScreen>
     }
   }
 
+  Future<void> _cancelTrip() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('إلغاء الرحلة'),
+        content: const Text('هل تريد إلغاء الرحلة؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('تراجع'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('تأكيد الإلغاء'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final userId = _supabase.auth.currentUser?.id;
+      if (userId == null) throw Exception('يجب تسجيل الدخول أولاً');
+
+      await _supabase
+          .from('bookings')
+          .update({'status': 'cancelled'})
+          .eq('trip_id', widget.tripId)
+          .eq('passenger_id', userId);
+
+      if (mounted) {
+        Navigator.pop(context); // Exit active trip screen
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إلغاء الرحلة بنجاح'), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('فشل إلغاء الرحلة: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   void _callDriver(String phone) async {
     final url = 'tel:$phone';
     if (await canLaunchUrl(Uri.parse(url))) {
@@ -419,9 +466,7 @@ class _ActiveTripPassengerScreenState extends State<ActiveTripPassengerScreen>
                         const SizedBox(width: 12),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () {
-                              // Cancel Trip Logic
-                            },
+                            onPressed: _cancelTrip,
                             icon: const Icon(Icons.close),
                             label: const Text('إلغاء الرحلة'),
                             style: OutlinedButton.styleFrom(

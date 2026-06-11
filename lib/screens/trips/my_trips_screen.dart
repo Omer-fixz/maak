@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/models/trip_model.dart';
 import 'package:maak/models/booking_model.dart';
 import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
@@ -8,17 +9,15 @@ class MyTripsScreen extends ConsumerWidget {
   final bool isDriver;
   const MyTripsScreen({super.key, this.isDriver = false});
 
-  // Bypass Auth: Hardcoded UUID for testing
-  final String _testUserId = '9f583f76-963d-425b-8f35-a13123896561';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final userId = Supabase.instance.client.auth.currentUser?.id ?? '';
     return Scaffold(
       appBar: AppBar(
         title: Text(isDriver ? 'رحلاتي ككابتن' : 'حجوزاتي'),
         elevation: 0,
       ),
-      body: isDriver ? _DriverTripsView(driverId: _testUserId) : _PassengerBookingsView(passengerId: _testUserId),
+      body: isDriver ? _DriverTripsView(driverId: userId) : _PassengerBookingsView(passengerId: userId),
     );
   }
 }

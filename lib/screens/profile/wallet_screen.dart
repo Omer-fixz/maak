@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:maak/theme/app_theme.dart';
 import 'package:maak/features/delivery/data/repositories/delivery_providers.dart';
 import 'package:maak/models/transaction_model.dart';
@@ -16,10 +17,8 @@ class WalletScreen extends ConsumerStatefulWidget {
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
   final _imageService = ImageService();
-  final bool _isUploading = false;
 
-  // Hardcoded for testing, should come from authProvider
-  final String _userId = '9f583f76-963d-425b-8f35-a13123896561';
+  String get _userId => Supabase.instance.client.auth.currentUser?.id ?? '';
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +104,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   void _showTopupDialog() {
     final amountController = TextEditingController();
     File? image;
+    bool isUploadingLocal = false;
 
     showModalBottomSheet(
       context: context,
@@ -149,19 +149,63 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _isUploading ? null : () {
+                  onPressed: isUploadingLocal ? null : () async {
                     if (amountController.text.isEmpty) return;
-                    // Logic to save transaction via repository
-                    final tx = TransactionModel.createNew(
-                      userId: _userId,
-                      amount: double.parse(amountController.text),
-                      type: 'topup',
-                      description: 'طلب شحن رصيد',
-                    );
-                    ref.read(transactionRepositoryProvider).saveTransaction(tx);
-                    Navigator.pop(context);
+                    if (image == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('الرجاء إرفاق صورة الإيصال أولاً')),
+                      );
+                      return;
+                    }
+
+                    setModalState(() => isUploadingLocal = true);
+
+                    try {
+                      final imageUrl = await _imageService.uploadImage(image!, 'topup_receipts');
+                      if (imageUrl == null) {
+                        throw Exception('فشل رفع صورة الإيصال');
+                      }
+
+                      // Save in topup_requests table in Supabase
+                      await Supabase.instance.client.from('topup_requests').insert({
+                        'user_id': _userId,
+                        'amount': double.parse(amountController.text.trim()),
+                        'status': 'pending',
+                        'proof_url': imageUrl,
+                      });
+
+                      // Logic to save transaction via repository
+                      final tx = TransactionModel.createNew(
+                        userId: _userId,
+                        amount: double.parse(amountController.text.trim()),
+                        type: 'topup',
+                        description: 'طلب شحن رصيد',
+                      );
+                      await ref.read(transactionRepositoryProvider).saveTransaction(tx);
+
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('تم إرسال طلب الشحن بنجاح')),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('حدث خطأ: $e')),
+                        );
+                      }
+                    } finally {
+                      setModalState(() => isUploadingLocal = false);
+                    }
                   },
-                  child: const Text('تأكيد الطلب'),
+                  child: isUploadingLocal
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('تأكيد الطلب'),
                 ),
               ),
               const SizedBox(height: 20),

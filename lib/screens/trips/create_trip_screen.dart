@@ -73,14 +73,20 @@ class _CreateTripScreenState extends ConsumerState<CreateTripScreen> {
     });
   }
 
-  // Bypass Auth: Hardcoded UUID for testing
-  final String _testUserId = '9f583f76-963d-425b-8f35-a13123896561';
-
   Future<void> _createTrip() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedDate == null || _selectedTime == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('الرجاء اختيار تاريخ ووقت الرحلة')),
+      );
+      return;
+    }
+
+    // Get Current User ID from Supabase
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يجب تسجيل الدخول أولاً')),
       );
       return;
     }
@@ -95,9 +101,7 @@ class _CreateTripScreenState extends ConsumerState<CreateTripScreen> {
         _selectedTime!.minute,
       );
 
-      // Get Current User ID from Supabase
-      final currentUser = Supabase.instance.client.auth.currentUser;
-      final driverId = currentUser?.id ?? _testUserId;
+      final driverId = currentUser.id;
 
       final data = {
         'driver_id': driverId,

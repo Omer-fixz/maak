@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:maak/screens/liveness/liveness_check_screen.dart';
 import 'package:maak/theme/app_theme.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class IdUploadScreen extends StatefulWidget {
   const IdUploadScreen({super.key});
@@ -25,18 +26,29 @@ class _IdUploadScreenState extends State<IdUploadScreen> {
     if (_idImage == null) return;
     setState(() => _isUploading = true);
 
-    // TODO: رفع صورة الهوية إلى Supabase Storage
-    // final bytes = await _idImage!.readAsBytes();
-    // await Supabase.instance.client.storage.from('ids').uploadBinary('...', bytes);
+    try {
+      final bytes = await _idImage!.readAsBytes();
+      final userId = Supabase.instance.client.auth.currentUser?.id ?? 'unknown';
+      await Supabase.instance.client.storage
+          .from('verification_docs')
+          .uploadBinary('ids/$userId.jpg', bytes,
+              fileOptions: const FileOptions(upsert: true));
 
-    await Future.delayed(const Duration(seconds: 1)); // محاكاة الرفع
-    setState(() => _isUploading = false);
-
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const LivenessCheckScreen()),
-    );
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const LivenessCheckScreen()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('فشل رفع الهوية: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploading = false);
+    }
   }
 
   @override

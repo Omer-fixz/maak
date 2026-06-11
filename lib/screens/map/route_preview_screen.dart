@@ -5,6 +5,8 @@ import 'package:maak/models/profile_model.dart';
 import 'package:maak/theme/app_theme.dart';
 import 'package:maak/core/constants.dart';
 import 'package:intl/intl.dart';
+import 'package:maak/screens/trips/active_trip_passenger_screen.dart';
+import 'package:maak/screens/chat_screen.dart';
 
 class RoutePreviewScreen extends StatefulWidget {
   final TripModel trip;
@@ -141,7 +143,11 @@ class _RoutePreviewScreenState extends State<RoutePreviewScreen> {
                     child: ElevatedButton(
                       onPressed: () {
                         Navigator.pop(ctx);
-                        Navigator.pop(context); // Go back to search
+                        if (mounted) {
+                          Navigator.pushReplacement(context, MaterialPageRoute(
+                            builder: (_) => ActiveTripPassengerScreen(tripId: widget.trip.id),
+                          ));
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -466,10 +472,13 @@ class _RoutePreviewScreenState extends State<RoutePreviewScreen> {
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: () {
-                              // TODO: Open chat with driver
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('قريباً: فتح محادثة مع الكابتن')),
-                              );
+                              Navigator.push(context, MaterialPageRoute(
+                                builder: (_) => ChatDetailScreen(
+                                  isDriver: false,
+                                  recipientId: widget.trip.driverId,
+                                  recipientName: _driverProfile?.fullName ?? 'الكابتن',
+                                ),
+                              ));
                             },
                             icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
                             label: const Text('تواصل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
